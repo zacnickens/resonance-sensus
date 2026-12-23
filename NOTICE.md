@@ -1,6 +1,7 @@
 # Corpus notice
 
-The MIT license in `LICENSE` covers the source code in this repository.
+The MIT-NC license (MIT terms plus a non-commercial restriction) in `LICENSE`
+covers the source code in this repository.
 
 Corpus texts are public-domain or openly licensed works that keep their own
 terms. See `corpus/LICENSES.md` for the per-source audit and

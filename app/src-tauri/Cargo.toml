@@ -3,7 +3,8 @@ name = "resonance-sensus"
 version = "0.1.0"
 edition = "2021"
 description = "Resonance Sensus: local-first Catholic Bible study with a provenance-typed context graph"
-license = "MIT"
+# Custom license (MIT-NC, not an SPDX identifier) — see repo-root LICENSE
+license-file = "../../LICENSE"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

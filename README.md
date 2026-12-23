@@ -124,7 +124,8 @@ Notes:
 
 ## License and attribution
 
-- **Code**: MIT — see `LICENSE`.
+- **Code**: MIT-NC — MIT terms plus a non-commercial restriction — see `LICENSE`.
+  Commercial licensing requires written permission of the copyright holder (Zac Nickens).
 - **Corpus texts** keep their own terms (full audit: `corpus/LICENSES.md`, registry: `corpus/manifest.json`):
   - Douay-Rheims (Challoner) — public domain
   - Clementine Vulgate — public domain
