@@ -5,7 +5,7 @@ import cytoscape from "cytoscape";
 import fcose from "cytoscape-fcose";
 import CytoscapeComponent from "react-cytoscapejs";
 import type { Core, ElementDefinition, EventObject } from "cytoscape";
-import { loadSnapshot, type Anchor, type Snapshot } from "./snapshot";
+import { loadSnapshot, type Edge, type Fragment, type Snapshot } from "./snapshot";
 
 cytoscape.use(fcose);
 
@@ -25,9 +25,21 @@ const EDGE_COLOR: Record<string, string> = {
   PARALLEL: "#8892a0",
 };
 
-const MAX_NEIGHBORS = 24;
+const EDGE_TYPES = [
+  { type: "CROSS_REFERENCES", label: "Cross-reference" },
+  { type: "COMMENTS_ON", label: "Commentary" },
+  { type: "WORK_QUOTES", label: "Patristic citation" },
+] as const;
 
-// fcose: force-directed, spreads across the bounding box, deterministic enough for small graphs.
+// Edges whose direction carries no meaning when deduplicating (a↔b == b↔a).
+const UNDIRECTED = new Set(["CROSS_REFERENCES", "PARALLEL", "ALLUDES_TO"]);
+
+const MAX_NODES = 60;
+const MAX_EDGES = 120;
+const MAX_EXPANDED = 6;
+
+type LayoutName = "fcose" | "concentric" | "breadthfirst" | "circle";
+
 const GRAPH_LAYOUT = {
   name: "fcose",
   animate: false,
@@ -41,13 +53,20 @@ const GRAPH_LAYOUT = {
   randomize: true,
 };
 
+function layoutOptions(name: LayoutName): Record<string, unknown> {
+  if (name === "fcose") return GRAPH_LAYOUT;
+  if (name === "concentric") return { name, animate: false, fit: true, padding: 40, levelWidth: () => 2 };
+  return { name, animate: false, fit: true, padding: 40 };
+}
+
 const STYLESHEET = [
-  { selector: "node", style: { label: "data(label)", color: "#cfd6e0", "font-size": "9px", "text-wrap": "wrap", "text-max-width": "90px" } },
-  { selector: 'node[kind = "center"]', style: { shape: "star", "background-color": "#e8c977", width: 30, height: 30, "font-size": "12px" } },
-  { selector: 'node[kind = "anchor"]', style: { shape: "ellipse", "background-color": "#3d74c9", width: 18, height: 18 } },
+  { selector: "node", style: { label: "data(label)", color: "#cfd6e0", "font-size": "9px", "text-wrap": "wrap", "text-max-width": "96px" } },
+  { selector: 'node[kind = "center"]', style: { shape: "star", "background-color": "#e8c977", width: 32, height: 32, "font-size": "12px", "font-weight": 700 } },
+  { selector: 'node[kind = "anchor"]', style: { shape: "ellipse", "background-color": "#3d74c9", width: 18, height: 18, "border-width": 1, "border-color": "#1b1e24" } },
   { selector: 'node[kind = "fragment"]', style: { shape: "round-rectangle", "background-color": "#a3702c", width: 16, height: 11 } },
-  { selector: "node:selected", style: { "border-width": 2, "border-color": "#fff" } },
-  { selector: "edge", style: { width: 1.4, "line-color": "data(color)", opacity: "data(opacity)", "target-arrow-shape": "triangle", "target-arrow-color": "data(color)", "curve-style": "bezier", "line-style": "solid" } },
+  { selector: "node:selected", style: { "border-width": 2, "border-color": "#ffffff" } },
+  { selector: "node.hover", style: { "border-width": 3, "border-color": "#e8c977" } },
+  { selector: "edge", style: { width: "data(width)", "line-color": "data(color)", opacity: "data(opacity)", "target-arrow-shape": "triangle", "target-arrow-color": "data(color)", "curve-style": "bezier", "line-style": "solid", "arrow-scale": 0.7 } },
   { selector: "edge[dashed = true]", style: { "line-style": "dashed" } },
   { selector: "edge:selected", style: { width: 3, label: "data(type)", "font-size": "8px", color: "#c8cfd8", "text-background-color": "#14161a", "text-background-opacity": 0.9, "text-background-padding": "2px" } },
 ];
@@ -63,15 +82,26 @@ type EdgeDetail = {
   count: number;
 };
 
+type Inspect =
+  | { kind: "edge"; detail: EdgeDetail }
+  | { kind: "fragment"; fragment: Fragment };
+
+type Tooltip = { x: number; y: number; text: string };
+
 export default function App() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [book, setBook] = useState("Matt");
   const [chapter, setChapter] = useState(1);
   const [selected, setSelected] = useState<string>("cf:Matt.1:23");
-  const [showComments, setShowComments] = useState(true);
-  const [edgeSel, setEdgeSel] = useState<EdgeDetail | null>(null);
+  const [history, setHistory] = useState<string[]>([]);
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const [hiddenTypes, setHiddenTypes] = useState<Set<string>>(new Set());
+  const [minConfidence, setMinConfidence] = useState(0);
+  const [layoutName, setLayoutName] = useState<LayoutName>("fcose");
   const [translation, setTranslation] = useState("drb");
+  const [inspect, setInspect] = useState<Inspect | null>(null);
+  const [tooltip, setTooltip] = useState<Tooltip | null>(null);
   const cyRef = useRef<Core | null>(null);
 
   useEffect(() => {
@@ -94,10 +124,12 @@ export default function App() {
     return ["drb", "vulg", "sblgnt"].filter((t) => present.has(t));
   }, [snap, chapterVerses]);
 
-  const selectedAnchor: Anchor | undefined = snap?.anchorsById.get(selected);
+  const selectedAnchor = snap?.anchorsById.get(selected);
 
   const graph = useMemo(() => {
-    if (!snap || !selectedAnchor) return { elements: [] as ElementDefinition[], byId: new Map<string, EdgeDetail>() };
+    if (!snap || !selectedAnchor) {
+      return { elements: [] as ElementDefinition[], byId: new Map<string, EdgeDetail>(), nNodes: 0, nEdges: 0 };
+    }
     const a = selectedAnchor;
     const label = (id: string): string => {
       const frag = snap.fragmentsById.get(id);
@@ -106,15 +138,22 @@ export default function App() {
       return anchor ? `${anchor.book} ${anchor.chapter}:${anchor.verse}` : id.slice(0, 18);
     };
 
-    const rawEdges = (snap.edgesByAnchor.get(a.id) ?? [])
-      .filter((e) => (showComments ? true : !["COMMENTS_ON", "WORK_QUOTES"].includes(e.type)))
+    // Seeds: the focused anchor plus any anchors expanded in place.
+    const seeds = [a.id, ...expanded.filter((id) => id !== a.id && snap.anchorsById.has(id))];
+    const raw: Edge[] = [];
+    for (const sid of seeds) for (const e of snap.edgesByAnchor.get(sid) ?? []) raw.push(e);
+
+    const filtered = raw
+      .filter((e) => !hiddenTypes.has(e.type))
+      .filter((e) => e.provenance.confidence >= minConfidence)
       .sort((x, y) => y.provenance.confidence - x.provenance.confidence);
-    // One edge per (neighbor, type): aggregate duplicates (e.g. the xref stored
-    // in both directions), keeping the highest-confidence provenance.
-    const byPair = new Map<string, { e: (typeof rawEdges)[number]; count: number }>();
-    for (const e of rawEdges) {
-      const other = e.src === a.id ? e.dst : e.src;
-      const key = `${other}|${e.type}`;
+
+    // Aggregate duplicate relations (e.g. the xref stored in both directions),
+    // keeping the highest-confidence provenance.
+    const byPair = new Map<string, { e: Edge; count: number }>();
+    for (const e of filtered) {
+      const pair = UNDIRECTED.has(e.type) ? [e.src, e.dst].sort().join("|") : `${e.src}|${e.dst}`;
+      const key = `${pair}|${e.type}`;
       const cur = byPair.get(key);
       if (cur) cur.count += 1;
       else byPair.set(key, { e, count: 1 });
@@ -123,13 +162,23 @@ export default function App() {
     const elements: ElementDefinition[] = [
       { data: { id: a.id, label: `★ ${a.book} ${a.chapter}:${a.verse}`, kind: "center" } },
     ];
+    const nodeIds = new Set<string>([a.id]);
     const byId = new Map<string, EdgeDetail>();
     let i = 0;
     for (const { e, count } of byPair.values()) {
-      if (i >= MAX_NEIGHBORS) break;
-      const other = e.src === a.id ? e.dst : e.src;
-      const kind = other.startsWith("catena.") ? "fragment" : "anchor";
-      elements.push({ data: { id: other, label: label(other), kind } });
+      if (i >= MAX_EDGES) break;
+      // add endpoints as nodes (respecting the node cap)
+      let complete = true;
+      for (const nid of [e.src, e.dst]) {
+        if (nodeIds.has(nid)) continue;
+        if (nodeIds.size >= MAX_NODES) {
+          complete = false;
+          break;
+        }
+        nodeIds.add(nid);
+        elements.push({ data: { id: nid, label: label(nid), kind: nid.startsWith("cf:") ? "anchor" : "fragment" } });
+      }
+      if (!complete) continue;
       const eid = `e${i}`;
       byId.set(eid, {
         type: e.type,
@@ -144,26 +193,74 @@ export default function App() {
       elements.push({
         data: {
           id: eid,
-          source: a.id,
-          target: other,
+          source: e.src,
+          target: e.dst,
           type: e.type,
           color: EDGE_COLOR[e.type] ?? "#666",
           opacity: 0.25 + 0.75 * e.provenance.confidence,
+          width: 1 + 1.6 * e.provenance.confidence,
           dashed: e.provenance.method !== "curated",
         },
       });
       i += 1;
     }
-    return { elements, byId };
-  }, [snap, selectedAnchor, showComments]);
+    return { elements, byId, nNodes: nodeIds.size, nEdges: i };
+  }, [snap, selectedAnchor, expanded, hiddenTypes, minConfidence]);
 
-  // Re-run the layout and reset the viewport whenever the graph changes.
+  // Latest values for event handlers (Cytoscape handlers are bound once).
+  const graphRef = useRef(graph);
+  graphRef.current = graph;
+  const snapRef = useRef(snap);
+  snapRef.current = snap;
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+  const bookRef = useRef(book);
+  bookRef.current = book;
+  const chapterRef = useRef(chapter);
+  chapterRef.current = chapter;
+  const clickTimer = useRef<number | null>(null);
+
+  const navigate = (id: string) => {
+    const cur = selectedRef.current;
+    if (id === cur) return;
+    const anchor = snapRef.current?.anchorsById.get(id);
+    setHistory((h) => [...h, cur]);
+    setSelected(id);
+    setInspect(null);
+    setExpanded([]);
+    if (anchor && (anchor.book !== bookRef.current || anchor.chapter !== chapterRef.current)) {
+      setBook(anchor.book);
+      setChapter(anchor.chapter);
+    }
+  };
+
+  const goBack = () => {
+    if (!history.length) return;
+    const prev = history[history.length - 1];
+    setHistory((h) => h.slice(0, -1));
+    setSelected(prev);
+    setInspect(null);
+    setExpanded([]);
+    const anchor = snapRef.current?.anchorsById.get(prev);
+    if (anchor) {
+      setBook(anchor.book);
+      setChapter(anchor.chapter);
+    }
+  };
+
+  const expandNode = (id: string) => {
+    if (!id.startsWith("cf:") || id === selectedRef.current) return;
+    if (!snapRef.current?.anchorsById.has(id)) return;
+    setExpanded((prev) => (prev.includes(id) || prev.length >= MAX_EXPANDED ? prev : [...prev, id]));
+  };
+
+  // Re-run the layout and reset the viewport whenever the graph or layout changes.
   useEffect(() => {
     const cy = cyRef.current;
     if (!cy || graph.elements.length === 0) return;
-    cy.layout(GRAPH_LAYOUT as never).run();
+    cy.layout(layoutOptions(layoutName) as never).run();
     cy.fit(undefined, 40);
-  }, [graph]);
+  }, [graph, layoutName]);
 
   const fitGraph = () => cyRef.current?.fit(undefined, 40);
   const zoomBy = (factor: number) => {
@@ -174,36 +271,95 @@ export default function App() {
   const resetLayout = () => {
     const cy = cyRef.current;
     if (!cy) return;
-    cy.layout(GRAPH_LAYOUT as never).run();
+    cy.layout(layoutOptions(layoutName) as never).run();
     cy.fit(undefined, 40);
+  };
+
+  const toggleType = (type: string) => {
+    setHiddenTypes((prev) => {
+      const next = new Set(prev);
+      if (next.has(type)) next.delete(type);
+      else next.add(type);
+      return next;
+    });
   };
 
   const onCy = (cy: Core) => {
     cyRef.current = cy;
     cy.removeListener("tap");
+    cy.removeListener("dbltap");
+    cy.removeListener("mouseover");
+    cy.removeListener("mouseout");
+
     cy.on("tap", "node", (evt: EventObject) => {
       const id = String(evt.target.id());
-      if (id.startsWith("cf:")) {
-        setSelected(id);
-        setEdgeSel(null);
+      const oe = (evt as unknown as { originalEvent?: MouseEvent }).originalEvent;
+      if (!id.startsWith("cf:")) {
+        const frag = snapRef.current?.fragmentsById.get(id);
+        if (frag) setInspect({ kind: "fragment", fragment: frag });
+        return;
       }
+      if (oe && oe.altKey) {
+        expandNode(id);
+        return;
+      }
+      if (clickTimer.current !== null) {
+        window.clearTimeout(clickTimer.current);
+        clickTimer.current = null;
+        return; // second tap of a double-click: wait for the dbltap to expand
+      }
+      clickTimer.current = window.setTimeout(() => {
+        clickTimer.current = null;
+        navigate(id);
+      }, 280);
     });
+
+    cy.on("dbltap", "node", (evt: EventObject) => {
+      if (clickTimer.current !== null) {
+        window.clearTimeout(clickTimer.current);
+        clickTimer.current = null;
+      }
+      expandNode(String(evt.target.id()));
+    });
+
     cy.on("tap", "edge", (evt: EventObject) => {
-      setEdgeSel(graph.byId.get(String(evt.target.id())) ?? null);
+      const d = graphRef.current.byId.get(String(evt.target.id()));
+      if (d) setInspect({ kind: "edge", detail: d });
     });
+
     cy.on("tap", (evt: EventObject) => {
       if (evt.target === cy) {
-        setEdgeSel(null);
+        setInspect(null);
         cy.edges().unselect();
+        cy.nodes().unselect();
       }
     });
+
+    cy.on("mouseover", "node", (evt: EventObject) => {
+      const id = String(evt.target.id());
+      const a = snapRef.current?.anchorsById.get(id);
+      const f = snapRef.current?.fragmentsById.get(id);
+      const text = a ? `${a.book} ${a.chapter}:${a.verse}` : f ? f.label : id;
+      const pos = (evt as unknown as { renderedPosition?: { x: number; y: number } }).renderedPosition ?? { x: 0, y: 0 };
+      setTooltip({ x: pos.x, y: pos.y, text });
+    });
+
+    cy.on("mouseover", "edge", (evt: EventObject) => {
+      const d = graphRef.current.byId.get(String(evt.target.id()));
+      if (!d) return;
+      const pos = (evt as unknown as { renderedPosition?: { x: number; y: number } }).renderedPosition ?? { x: 0, y: 0 };
+      const merged = d.count > 1 ? ` · ×${d.count} merged` : "";
+      setTooltip({ x: pos.x, y: pos.y, text: `${d.type} · ${d.method} · ${Math.round(d.confidence * 100)}%${merged}` });
+    });
+
+    cy.on("mouseout", () => setTooltip(null));
   };
 
   // Keep the focus verse inside the chapter being read.
   useEffect(() => {
     if (chapterVerses.length && !chapterVerses.some((a) => a.id === selected)) {
       setSelected(chapterVerses[0].id);
-      setEdgeSel(null);
+      setInspect(null);
     }
     // `selected` intentionally read from closure: only chapter changes trigger this.
   }, [chapterVerses]);
@@ -215,7 +371,7 @@ export default function App() {
     }
   }, [chapterTranslations, translation]);
 
-  // Bring the focused verse into view when selection changes (graph click, pill, verse click).
+  // Bring the focused verse into view when selection changes.
   useEffect(() => {
     document.getElementById(`verse-${selected}`)?.scrollIntoView({ block: "nearest" });
   }, [selected]);
@@ -245,7 +401,7 @@ export default function App() {
           </select>
           <div className="verse-strip">
             {chapterVerses.map((a) => (
-              <button key={a.id} className={`pill${a.id === selected ? " active" : ""}`} onClick={() => { setSelected(a.id); setEdgeSel(null); }}>
+              <button key={a.id} className={`pill${a.id === selected ? " active" : ""}`} onClick={() => navigate(a.id)}>
                 {a.verse}
               </button>
             ))}
@@ -282,7 +438,7 @@ export default function App() {
                     key={a.id}
                     id={`verse-${a.id}`}
                     className={`verse-row${a.id === selected ? " selected" : ""}`}
-                    onClick={() => { setSelected(a.id); setEdgeSel(null); }}
+                    onClick={() => navigate(a.id)}
                   >
                     <sup className="vnum">{a.verse}</sup> {v.text}
                   </p>
@@ -316,47 +472,89 @@ export default function App() {
           <section className="panel">
             <div className="graph-head">
               <h2 className="panel-title">Context graph</h2>
-              <label className="toggle">
-                <input type="checkbox" checked={showComments} onChange={(e) => setShowComments(e.target.checked)} />
-                patristic commentary
-              </label>
+              <span className="graph-stats">
+                {graph.nNodes} nodes · {graph.nEdges} relations{expanded.length ? ` · ${expanded.length} expanded` : ""}
+              </span>
             </div>
             <div className="graph-toolbar">
+              <button className="ctrl-btn" onClick={goBack} disabled={!history.length} title="Back to previous verse">← Back</button>
+              <span className="toolbar-sep" />
               <button className="ctrl-btn" onClick={() => zoomBy(1.3)} title="Zoom in">+</button>
               <button className="ctrl-btn" onClick={() => zoomBy(1 / 1.3)} title="Zoom out">−</button>
               <button className="ctrl-btn" onClick={fitGraph} title="Fit graph to view">Fit</button>
               <button className="ctrl-btn" onClick={resetLayout} title="Re-run layout">Reset</button>
-            </div>
-            <CytoscapeComponent
-              elements={graph.elements}
-              stylesheet={STYLESHEET as never}
-              className="graph-box"
-              layout={GRAPH_LAYOUT as never}
-              cy={onCy}
-            />
-            <div className="legend">
-              <span className="legend-item"><span className="swatch" style={{ borderColor: EDGE_COLOR.CROSS_REFERENCES }} /> cross-reference</span>
-              <span className="legend-item"><span className="swatch" style={{ borderColor: EDGE_COLOR.COMMENTS_ON }} /> commentary</span>
-              <span className="legend-item"><span className="swatch" style={{ borderColor: EDGE_COLOR.WORK_QUOTES }} /> patristic citation</span>
-              <span className="legend-item"><span className="swatch dashed" style={{ borderColor: "#8892a0" }} /> computed / inferred</span>
+              <span className="toolbar-sep" />
+              <select className="ctrl-select" value={layoutName} onChange={(e) => setLayoutName(e.target.value as LayoutName)} title="Layout">
+                <option value="fcose">Force</option>
+                <option value="concentric">Radial</option>
+                <option value="breadthfirst">Hierarchy</option>
+                <option value="circle">Circle</option>
+              </select>
             </div>
 
-            {/* Edge annotation: provenance of the clicked relation */}
-            <div className={`edge-annotation${edgeSel ? "" : " empty"}`}>
-              {edgeSel ? (
+            <div className="graph-filters">
+              {EDGE_TYPES.map(({ type, label }) => (
+                <button
+                  key={type}
+                  className={`chip${hiddenTypes.has(type) ? " off" : ""}`}
+                  onClick={() => toggleType(type)}
+                  title={`Toggle ${label.toLowerCase()} edges`}
+                >
+                  <span className="chip-dot" style={{ background: EDGE_COLOR[type] }} />
+                  {label}
+                </button>
+              ))}
+              <label className="conf" title="Hide relations below this confidence">
+                min confidence
+                <input type="range" min={0} max={1} step={0.05} value={minConfidence} onChange={(e) => setMinConfidence(Number(e.target.value))} />
+                <span>{Math.round(minConfidence * 100)}%</span>
+              </label>
+            </div>
+
+            <div className="graph-stage">
+              <CytoscapeComponent
+                elements={graph.elements}
+                stylesheet={STYLESHEET as never}
+                className="graph-box"
+                layout={layoutOptions(layoutName) as never}
+                cy={onCy}
+              />
+              {tooltip && (
+                <div className="graph-tooltip" style={{ left: tooltip.x + 14, top: tooltip.y + 14 }}>
+                  {tooltip.text}
+                </div>
+              )}
+            </div>
+
+            <div className="graph-hint">
+              Click a verse to focus it · double-click a verse to expand its neighbors · click a line for provenance ·
+              dashed = computed / inferred
+            </div>
+
+            {/* Inspection panel: provenance of a clicked relation, or a fragment's text */}
+            <div className={`edge-annotation${inspect ? "" : " empty"}`}>
+              {inspect?.kind === "edge" ? (
                 <>
                   <div className="row1">
-                    <span className="etype" style={{ color: EDGE_COLOR[edgeSel.type] ?? "#cfd6e0" }}>{edgeSel.type}</span>
-                    <span className={`method ${edgeSel.method}`}>{edgeSel.method}</span>
-                    <span>confidence {(edgeSel.confidence * 100).toFixed(0)}%</span>
-                    <span style={{ color: "#6d7580" }}>source: {edgeSel.source}</span>
-                    {edgeSel.count > 1 && <span style={{ color: "#6d7580" }}>×{edgeSel.count} merged</span>}
+                    <span className="etype" style={{ color: EDGE_COLOR[inspect.detail.type] ?? "#cfd6e0" }}>{inspect.detail.type}</span>
+                    <span className={`method ${inspect.detail.method}`}>{inspect.detail.method}</span>
+                    <span>confidence {(inspect.detail.confidence * 100).toFixed(0)}%</span>
+                    <span style={{ color: "#6d7580" }}>source: {inspect.detail.source}</span>
+                    {inspect.detail.count > 1 && <span style={{ color: "#6d7580" }}>×{inspect.detail.count} merged</span>}
                   </div>
-                  <div className="endpoints">{edgeSel.fromLabel} → {edgeSel.toLabel}</div>
-                  <div className="evidence">evidence: {edgeSel.evidence || "—"}</div>
+                  <div className="endpoints">{inspect.detail.fromLabel} → {inspect.detail.toLabel}</div>
+                  <div className="evidence">evidence: {inspect.detail.evidence || "—"}</div>
+                </>
+              ) : inspect?.kind === "fragment" ? (
+                <>
+                  <div className="row1">
+                    <span className="etype" style={{ color: "#d9a441" }}>{inspect.fragment.label}</span>
+                    <span style={{ color: "#6d7580" }}>fragment</span>
+                  </div>
+                  <div className="fragment-text">{inspect.fragment.text}</div>
                 </>
               ) : (
-                "Click a relation to see its provenance (method, confidence, evidence)."
+                "Click a relation for its provenance, or an amber fragment to read its commentary."
               )}
             </div>
           </section>
