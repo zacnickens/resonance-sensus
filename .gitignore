@@ -1,3 +1,5 @@
+.env
+.env.*
 corpus/raw/
 corpus/normalized/
 graph/sensus.kuzu

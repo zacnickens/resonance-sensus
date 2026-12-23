@@ -1,5 +1,7 @@
 # Never ship host artifacts into the build context
 .git
+.env
+.env.*
 .venv
 app/node_modules
 app/dist

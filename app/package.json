@@ -2,6 +2,8 @@
   "name": "resonance-sensus-app",
   "private": true,
   "version": "0.1.0",
+  "description": "Resonance Sensus: local-first Catholic Bible study with a provenance-typed context graph",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -1009,6 +1009,10 @@ export default function App() {
           </section>
         </div>
       )}
+      <footer className="attribution">
+        Texts: Douay-Rheims (PD) · Clementine Vulgate (PD) · SBLGNT (free use with attribution) · Catena Aurea (PD, tr.
+        Newman) · 1 Enoch (PD, tr. Charles) · ANF/NPNF/Summa (PD, CCEL) · Cross-references: OpenBible.info (CC BY 4.0)
+      </footer>
     </div>
   );
 }

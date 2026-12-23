@@ -121,3 +121,21 @@ Notes:
 - Multi-arch: the Dockerfile uses `node:22-alpine` and `nginx:1.27-alpine`,
   both available for linux/amd64 and linux/arm64 (`docker buildx build
   --platform linux/amd64,linux/arm64`).
+
+## License and attribution
+
+- **Code**: MIT — see `LICENSE`.
+- **Corpus texts** keep their own terms (full audit: `corpus/LICENSES.md`, registry: `corpus/manifest.json`):
+  - Douay-Rheims (Challoner) — public domain
+  - Clementine Vulgate — public domain
+  - SBLGNT (SBL Greek New Testament) — free use with attribution
+  - Catena Aurea, tr. J. H. Newman (1841–45) — public domain; dataset packaging MIT (AlvaroBalbin/catena)
+  - 1 Enoch, tr. R. H. Charles (1917) — public domain (Project Gutenberg #77935)
+  - ANF, NPNF Series I/II, Summa Theologiae — public-domain translations (CCEL ThML)
+  - OpenBible.info cross-references — CC BY 4.0 (derived from the public-domain Treasury of Scripture Knowledge)
+- **Not included**: copyrighted translations (NABRE, RSV-CE, CCC, modern DSS translations) are never redistributed;
+  the manifest reserves a personal-import path for them.
+
+## Security
+
+See `SECURITY.md`. To report a vulnerability, use GitHub Security Advisories on this repository.

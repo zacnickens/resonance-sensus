@@ -469,3 +469,7 @@ details.commentary p {
   border: 1px solid var(--border-2, #333842); border-radius: 6px;
   padding: 3px 8px; font-size: 0.8rem; max-width: 260px;
 }
+
+.attribution {
+  margin-top: 12px; font-size: 0.65rem; line-height: 1.5; color: var(--muted-2, #6d7580);
+}

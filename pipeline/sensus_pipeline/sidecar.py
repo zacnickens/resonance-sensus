@@ -45,6 +45,16 @@ FRAG_EDGE_TABLES = ["COMMENTS_ON", "WORK_QUOTES"]
 MAX_CONTEXT_ENTRIES = 12
 MAX_ENTRY_CHARS = 700
 
+# Input limits (defensive: the sidecar is local-only but may be reachable from
+# any web page if CORS were open, so everything is bounded and origin-checked).
+MAX_BODY_BYTES = 64 * 1024
+MAX_QUESTION_CHARS = 4000
+MAX_QUERY_CHARS = 200
+MAX_LIMIT = 100
+ALLOWED_ORIGIN_RE = re.compile(
+    r"^(http://(localhost|127\.0\.0\.1)(:\d+)?|https?://tauri\.localhost|tauri://localhost)$"
+)
+
 TRANSLATION_LABEL = {"drb": "Douay-Rheims", "vulg": "Vulgate", "sblgnt": "Greek NT"}
 
 STOPWORDS = {
@@ -348,14 +358,24 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args) -> None:
         sys.stderr.write("[sidecar] " + (fmt % args) + "\n")
 
+    def _cors_origin(self) -> str | None:
+        origin = self.headers.get("Origin")
+        if origin and ALLOWED_ORIGIN_RE.match(origin):
+            return origin
+        return None
+
     def _send(self, code: int, payload) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        origin = self._cors_origin()
+        if origin:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.end_headers()
         if code != 204:
             self.wfile.write(body)
@@ -389,12 +409,28 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path.startswith("/api/neighbors/"):
                 node_id = unquote(path[len("/api/neighbors/"):])
-                limit = int((qs.get("limit") or ["30"])[0])
+                if len(node_id) > 200:
+                    self._send(400, {"error": "node id too long"})
+                    return
+                try:
+                    limit = int((qs.get("limit") or ["30"])[0])
+                except ValueError:
+                    self._send(400, {"error": "limit must be an integer"})
+                    return
+                limit = max(1, min(MAX_LIMIT, limit))
                 self._send(200, {"node": node_id, "edges": svc.graph.neighbors(node_id, limit=limit)})
                 return
             if path == "/api/search":
                 q = (qs.get("q") or [""])[0]
-                limit = int((qs.get("limit") or ["10"])[0])
+                if len(q) > MAX_QUERY_CHARS:
+                    self._send(400, {"error": f"query too long (max {MAX_QUERY_CHARS} chars)"})
+                    return
+                try:
+                    limit = int((qs.get("limit") or ["10"])[0])
+                except ValueError:
+                    self._send(400, {"error": "limit must be an integer"})
+                    return
+                limit = max(1, min(MAX_LIMIT, limit))
                 self._send(200, svc.graph.search(q, limit=limit))
                 return
             self._send(404, {"error": "not found", "path": path})
@@ -408,11 +444,23 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             length = int(self.headers.get("Content-Length") or 0)
+            if length > MAX_BODY_BYTES:
+                self._send(413, {"error": f"request body too large (max {MAX_BODY_BYTES} bytes)"})
+                return
             payload = json.loads(self.rfile.read(length) or b"{}")
+            if not isinstance(payload, dict):
+                self._send(400, {"error": "JSON object expected"})
+                return
             question = (payload.get("question") or "").strip()
             focus = payload.get("focus") or None
             if not question:
                 self._send(400, {"error": "question is required"})
+                return
+            if len(question) > MAX_QUESTION_CHARS:
+                self._send(400, {"error": f"question too long (max {MAX_QUESTION_CHARS} chars)"})
+                return
+            if focus is not None and not isinstance(focus, str):
+                self._send(400, {"error": "focus must be a string or null"})
                 return
             self._send(200, self.service.ask(question, focus))
         except Exception as exc:  # noqa: BLE001
