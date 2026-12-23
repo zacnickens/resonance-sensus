@@ -87,10 +87,13 @@
       "notes": "Jubilees, Testaments of the XII, Psalms of Solomon, etc."
     },
     {
-      "id": "charles-enoch-1917", "tier": 3, "status": "candidate",
-      "title": "1 Enoch (R.H. Charles translation, 1917)",
+      "id": "charles-enoch-1917", "tier": 3, "status": "ingested",
+      "title": "1 Enoch (R.H. Charles translation, SPCK 1917)",
       "lang": "en", "license": "public domain",
-      "notes": "Jude 1:14-15 quotes 1 En 1:9 — flagship FULFILLS/QUOTES edge for the explorer."
+      "url": "https://www.gutenberg.org/ebooks/77935",
+      "adapter": "sensus_pipeline.adapters.enoch",
+      "known_gaps": [],
+      "notes": "108 chapter fragments. Curated seed edge: Jude 1:14-15 quotes 1 Enoch 1:9 (WORK_QUOTES)."
     },
     {
       "id": "apostolic-fathers-lightfoot", "tier": 3, "status": "candidate",

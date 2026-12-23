@@ -42,6 +42,7 @@ python -m sensus_pipeline.adapters.douay_rheims
 python -m sensus_pipeline.adapters.douay_rheims_patch   # fills documented gaps (drbo.org)
 python -m sensus_pipeline.adapters.sblgnt
 python -m sensus_pipeline.adapters.catena_aurea
+python -m sensus_pipeline.adapters.enoch                # 1 Enoch (Charles 1917)
 python -m sensus_pipeline.validate                       # gate: all checks must pass
 
 # App snapshot for the P1 explorer

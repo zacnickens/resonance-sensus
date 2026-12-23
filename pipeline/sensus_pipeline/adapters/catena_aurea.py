@@ -28,6 +28,7 @@ _CITE_RE = re.compile(r"^([0-9]?\s*[A-Za-z]+(?:\s+of\s+[A-Za-z]+)?)\s+(\d+):(\d+
 
 WORK = {
     "id": "work:catena-aurea",
+    "short": "Catena Aurea",
     "title": "Catena Aurea",
     "author": "Thomas Aquinas",
     "era": "1263",
@@ -63,11 +64,16 @@ def main() -> None:
                 rec = json.loads(line)
                 segs = [(i, s) for i, s in enumerate(rec.get("segments", []))
                         if s.get("role") == "father"]
+                path = rec.get("path") or []
+                gospel = path[1].replace("Gospel of ", "") if len(path) > 1 else osis
+                chapter = path[2].replace("Chapter ", "") if len(path) > 2 else ""
+                group = f"{gospel} {chapter}".strip() or osis
                 for i, seg in segs:
                     fid = f'{rec["id"]}.s{i}'
                     fragments.append({
                         "id": fid, "work": WORK["id"],
                         "label": f'{seg.get("father", "?")} on {rec["citation"]}',
+                        "group": group,
                         "father": seg.get("father"),
                         "text": seg["text"],
                     })

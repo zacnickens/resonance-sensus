@@ -218,3 +218,39 @@ details.commentary p { margin: 4px 0 10px; line-height: 1.55; }
 .method.inferred { color: var(--violet); border-color: #4d2c5f; }
 
 .error { color: var(--red); font-size: 0.85rem; }
+
+/* ── Top-level source menu ──────────────────────────────────────── */
+
+.source-menu { display: flex; gap: 4px; flex-wrap: wrap; }
+
+.source-tab {
+  background: transparent; border: 1px solid var(--border);
+  color: var(--muted); padding: 3px 12px; border-radius: 6px;
+  font-size: 0.8rem; cursor: pointer;
+}
+.source-tab:hover { color: var(--fg); border-color: var(--border-2); }
+.source-tab.active { background: #2d3646; border-color: #4a5870; color: var(--fg-strong); }
+
+.selectorbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+
+.selectorbar select {
+  background: #242a33; color: var(--fg);
+  border: 1px solid var(--border-2); border-radius: 6px;
+  padding: 5px 8px; font-size: 0.82rem;
+}
+
+.selector-label { font-size: 0.85rem; color: var(--fg); font-weight: 600; white-space: nowrap; }
+
+/* ── Work reader (non-biblical sources) ─────────────────────────── */
+
+.frag-label {
+  font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--muted); margin-bottom: 2px;
+}
+
+.fragment-body { white-space: pre-line; }
+
+.graph-empty {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: var(--muted-2); font-size: 0.8rem; pointer-events: none;
+}

@@ -1,11 +1,12 @@
-// Resonance Sensus P1 shell: Reader (parallel translations) + Context Graph Explorer
-// over the static snapshot. P2 swaps loadSnapshot() for the sidecar API.
+// Resonance Sensus P1 shell: Reader (parallel translations + library works)
+// + Context Graph Explorer over the static snapshot.
+// P2 swaps loadSnapshot() for the sidecar API.
 import { useEffect, useMemo, useRef, useState } from "react";
 import cytoscape from "cytoscape";
 import fcose from "cytoscape-fcose";
 import CytoscapeComponent from "react-cytoscapejs";
 import type { Core, ElementDefinition, EventObject } from "cytoscape";
-import { loadSnapshot, type Edge, type Fragment, type Snapshot } from "./snapshot";
+import { fragmentGroup, loadSnapshot, type Edge, type Fragment, type Snapshot } from "./snapshot";
 
 cytoscape.use(fcose);
 
@@ -88,13 +89,23 @@ type Inspect =
 
 type Tooltip = { x: number; y: number; text: string };
 
+type HistoryEntry = {
+  id: string;
+  sourceKind: "bible" | "work";
+  workId: string | null;
+  group: string | null;
+};
+
 export default function App() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sourceKind, setSourceKind] = useState<"bible" | "work">("bible");
+  const [workId, setWorkId] = useState<string | null>(null);
+  const [workGroup, setWorkGroup] = useState<string | null>(null);
   const [book, setBook] = useState("Matt");
   const [chapter, setChapter] = useState(1);
   const [selected, setSelected] = useState<string>("cf:Matt.1:23");
-  const [history, setHistory] = useState<string[]>([]);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [expanded, setExpanded] = useState<string[]>([]);
   const [hiddenTypes, setHiddenTypes] = useState<Set<string>>(new Set());
   const [minConfidence, setMinConfidence] = useState(0);
@@ -103,6 +114,7 @@ export default function App() {
   const [inspect, setInspect] = useState<Inspect | null>(null);
   const [tooltip, setTooltip] = useState<Tooltip | null>(null);
   const cyRef = useRef<Core | null>(null);
+  const lastBibleRef = useRef<string>("cf:Matt.1:23");
 
   useEffect(() => {
     loadSnapshot().then(setSnap).catch((e) => setError(String(e)));
@@ -124,24 +136,38 @@ export default function App() {
     return ["drb", "vulg", "sblgnt"].filter((t) => present.has(t));
   }, [snap, chapterVerses]);
 
-  const selectedAnchor = snap?.anchorsById.get(selected);
+  const activeWork = sourceKind === "work" && workId ? snap?.works.find((w) => w.id === workId) ?? null : null;
+  const workFragments = activeWork ? snap?.fragmentsByWork.get(activeWork.id) ?? [] : [];
+  const workGroups = useMemo(() => [...new Set(workFragments.map(fragmentGroup))], [workFragments]);
+  const activeGroup = workGroup ?? workGroups[0] ?? null;
+  const groupFragments = useMemo(
+    () => workFragments.filter((f) => fragmentGroup(f) === activeGroup),
+    [workFragments, activeGroup]
+  );
+
+  const selectedAnchor = sourceKind === "bible" ? snap?.anchorsById.get(selected) : undefined;
 
   const graph = useMemo(() => {
-    if (!snap || !selectedAnchor) {
-      return { elements: [] as ElementDefinition[], byId: new Map<string, EdgeDetail>(), nNodes: 0, nEdges: 0 };
-    }
-    const a = selectedAnchor;
+    const empty = { elements: [] as ElementDefinition[], byId: new Map<string, EdgeDetail>(), nNodes: 0, nEdges: 0 };
+    if (!snap) return empty;
+    const focusId = selected;
+    const focusAnchor = snap.anchorsById.get(focusId);
+    const focusFrag = snap.fragmentsById.get(focusId);
+    if (!focusAnchor && !focusFrag) return empty;
+
     const label = (id: string): string => {
       const frag = snap.fragmentsById.get(id);
-      if (frag) return `${frag.father ?? "?"} ¶`;
+      if (frag) return frag.father ? `${frag.father} ¶` : frag.label;
       const anchor = snap.anchorsById.get(id);
       return anchor ? `${anchor.book} ${anchor.chapter}:${anchor.verse}` : id.slice(0, 18);
     };
 
-    // Seeds: the focused anchor plus any anchors expanded in place.
-    const seeds = [a.id, ...expanded.filter((id) => id !== a.id && snap.anchorsById.has(id))];
+    // Seeds: the focused node plus any anchors expanded in place.
+    const seeds = focusAnchor
+      ? [focusId, ...expanded.filter((id) => id !== focusId && snap.anchorsById.has(id))]
+      : [focusId];
     const raw: Edge[] = [];
-    for (const sid of seeds) for (const e of snap.edgesByAnchor.get(sid) ?? []) raw.push(e);
+    for (const sid of seeds) for (const e of snap.edgesByNode.get(sid) ?? []) raw.push(e);
 
     const filtered = raw
       .filter((e) => !hiddenTypes.has(e.type))
@@ -159,15 +185,15 @@ export default function App() {
       else byPair.set(key, { e, count: 1 });
     }
 
-    const elements: ElementDefinition[] = [
-      { data: { id: a.id, label: `★ ${a.book} ${a.chapter}:${a.verse}`, kind: "center" } },
-    ];
-    const nodeIds = new Set<string>([a.id]);
+    const centerLabel = focusAnchor
+      ? `★ ${focusAnchor.book} ${focusAnchor.chapter}:${focusAnchor.verse}`
+      : `★ ${focusFrag!.label}`;
+    const elements: ElementDefinition[] = [{ data: { id: focusId, label: centerLabel, kind: "center" } }];
+    const nodeIds = new Set<string>([focusId]);
     const byId = new Map<string, EdgeDetail>();
     let i = 0;
     for (const { e, count } of byPair.values()) {
       if (i >= MAX_EDGES) break;
-      // add endpoints as nodes (respecting the node cap)
       let complete = true;
       for (const nid of [e.src, e.dst]) {
         if (nodeIds.has(nid)) continue;
@@ -205,7 +231,7 @@ export default function App() {
       i += 1;
     }
     return { elements, byId, nNodes: nodeIds.size, nEdges: i };
-  }, [snap, selectedAnchor, expanded, hiddenTypes, minConfidence]);
+  }, [snap, selected, expanded, hiddenTypes, minConfidence]);
 
   // Latest values for event handlers (Cytoscape handlers are bound once).
   const graphRef = useRef(graph);
@@ -214,37 +240,113 @@ export default function App() {
   snapRef.current = snap;
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
+  const sourceRef = useRef(sourceKind);
+  sourceRef.current = sourceKind;
+  const workIdRef = useRef(workId);
+  workIdRef.current = workId;
+  const groupRef = useRef(workGroup);
+  groupRef.current = workGroup;
   const bookRef = useRef(book);
   bookRef.current = book;
   const chapterRef = useRef(chapter);
   chapterRef.current = chapter;
   const clickTimer = useRef<number | null>(null);
 
+  useEffect(() => {
+    if (sourceKind === "bible") lastBibleRef.current = selected;
+  }, [selected, sourceKind]);
+
+  const pushHistory = () =>
+    setHistory((h) => [...h, {
+      id: selectedRef.current,
+      sourceKind: sourceRef.current,
+      workId: workIdRef.current,
+      group: groupRef.current,
+    }]);
+
+  /** Focus any node: a canon anchor (cf:) or a work fragment. */
   const navigate = (id: string) => {
     const cur = selectedRef.current;
     if (id === cur) return;
-    const anchor = snapRef.current?.anchorsById.get(id);
-    setHistory((h) => [...h, cur]);
-    setSelected(id);
+    const snap0 = snapRef.current;
+    if (!snap0) return;
+    if (id.startsWith("cf:")) {
+      const anchor = snap0.anchorsById.get(id);
+      if (!anchor) return;
+      pushHistory();
+      setInspect(null);
+      setExpanded([]);
+      if (sourceRef.current !== "bible") {
+        setSourceKind("bible");
+        setWorkId(null);
+        setWorkGroup(null);
+      }
+      setSelected(id);
+      if (anchor.book !== bookRef.current || anchor.chapter !== chapterRef.current) {
+        setBook(anchor.book);
+        setChapter(anchor.chapter);
+      }
+    } else {
+      const frag = snap0.fragmentsById.get(id);
+      if (!frag) return;
+      pushHistory();
+      setInspect(null);
+      setExpanded([]);
+      if (sourceRef.current !== "work" || workIdRef.current !== frag.work) {
+        setSourceKind("work");
+        setWorkId(frag.work);
+      }
+      setWorkGroup(fragmentGroup(frag));
+      setSelected(id);
+    }
+  };
+
+  const openBible = () => {
+    if (sourceRef.current === "bible") return;
+    pushHistory();
+    setSourceKind("bible");
+    setWorkId(null);
+    setWorkGroup(null);
     setInspect(null);
     setExpanded([]);
-    if (anchor && (anchor.book !== bookRef.current || anchor.chapter !== chapterRef.current)) {
-      setBook(anchor.book);
-      setChapter(anchor.chapter);
+    const id = lastBibleRef.current;
+    setSelected(id);
+    const a = snapRef.current?.anchorsById.get(id);
+    if (a) {
+      setBook(a.book);
+      setChapter(a.chapter);
     }
+  };
+
+  const openWork = (wid: string) => {
+    if (sourceRef.current === "work" && workIdRef.current === wid) return;
+    const frags = snapRef.current?.fragmentsByWork.get(wid) ?? [];
+    if (!frags.length) return;
+    pushHistory();
+    setSourceKind("work");
+    setWorkId(wid);
+    setWorkGroup(fragmentGroup(frags[0]));
+    setSelected(frags[0].id);
+    setInspect(null);
+    setExpanded([]);
   };
 
   const goBack = () => {
     if (!history.length) return;
     const prev = history[history.length - 1];
     setHistory((h) => h.slice(0, -1));
-    setSelected(prev);
+    setSourceKind(prev.sourceKind);
+    setWorkId(prev.workId);
+    setWorkGroup(prev.group);
+    setSelected(prev.id);
     setInspect(null);
     setExpanded([]);
-    const anchor = snapRef.current?.anchorsById.get(prev);
-    if (anchor) {
-      setBook(anchor.book);
-      setChapter(anchor.chapter);
+    if (prev.sourceKind === "bible") {
+      const a = snapRef.current?.anchorsById.get(prev.id);
+      if (a) {
+        setBook(a.book);
+        setChapter(a.chapter);
+      }
     }
   };
 
@@ -355,14 +457,16 @@ export default function App() {
     cy.on("mouseout", () => setTooltip(null));
   };
 
-  // Keep the focus verse inside the chapter being read.
+  // Keep the focus verse inside the chapter being read (Bible view only).
   useEffect(() => {
+    if (sourceKind !== "bible") return;
     if (chapterVerses.length && !chapterVerses.some((a) => a.id === selected)) {
       setSelected(chapterVerses[0].id);
       setInspect(null);
     }
     // `selected` intentionally read from closure: only chapter changes trigger this.
-  }, [chapterVerses]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chapterVerses, sourceKind]);
 
   // Reading translation falls back when a chapter lacks it (e.g. Greek in the OT).
   useEffect(() => {
@@ -371,10 +475,11 @@ export default function App() {
     }
   }, [chapterTranslations, translation]);
 
-  // Bring the focused verse into view when selection changes.
+  // Bring the focused verse / fragment into view when selection changes.
   useEffect(() => {
-    document.getElementById(`verse-${selected}`)?.scrollIntoView({ block: "nearest" });
-  }, [selected]);
+    const elId = sourceKind === "bible" ? `verse-${selected}` : `frag-${selected}`;
+    document.getElementById(elId)?.scrollIntoView({ block: "nearest" });
+  }, [selected, sourceKind, workGroup]);
 
   const chapterIdx = chapters.indexOf(chapter);
   const goChapter = (delta: number) => {
@@ -384,89 +489,162 @@ export default function App() {
 
   return (
     <div className="app">
-      {/* ── Horizontal selector bar ─────────────────────────────────── */}
+      {/* ── Top-level menu ─────────────────────────────────────────── */}
       <header className="topbar">
         <h1 className="brand">
           Resonance Sensus<span className="dot">.</span>
         </h1>
+        <nav className="source-menu" aria-label="Sources">
+          <button className={`source-tab${sourceKind === "bible" ? " active" : ""}`} onClick={openBible}>
+            Scripture
+          </button>
+          {snap?.works.map((w) => (
+            <button
+              key={w.id}
+              className={`source-tab${sourceKind === "work" && workId === w.id ? " active" : ""}`}
+              onClick={() => openWork(w.id)}
+            >
+              {w.short ?? w.title}
+            </button>
+          ))}
+        </nav>
         <span className="meta">
           {snap ? `${snap.meta.counts.edges.toLocaleString()} edges · ${snap.meta.translations.join(" / ")}` : "loading…"}
         </span>
-        <div className="selectors">
-          <select value={book} onChange={(e) => { setBook(e.target.value); setChapter(1); }}>
-            {snap?.books.map((b) => <option key={b} value={b}>{b}</option>)}
-          </select>
-          <select value={chapter} onChange={(e) => setChapter(Number(e.target.value))}>
-            {chapters.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-          <div className="verse-strip">
-            {chapterVerses.map((a) => (
-              <button key={a.id} className={`pill${a.id === selected ? " active" : ""}`} onClick={() => navigate(a.id)}>
-                {a.verse}
-              </button>
-            ))}
-          </div>
-        </div>
       </header>
+
+      {/* ── Selector strip (book/chapter/verse OR work/group) ──────── */}
+      <div className="selectorbar">
+        {sourceKind === "bible" ? (
+          <>
+            <select value={book} onChange={(e) => { setBook(e.target.value); setChapter(1); }}>
+              {snap?.books.map((b) => <option key={b} value={b}>{b}</option>)}
+            </select>
+            <select value={chapter} onChange={(e) => setChapter(Number(e.target.value))}>
+              {chapters.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <div className="verse-strip">
+              {chapterVerses.map((a) => (
+                <button key={a.id} className={`pill${a.id === selected ? " active" : ""}`} onClick={() => navigate(a.id)}>
+                  {a.verse}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            <span className="selector-label">{activeWork?.title}</span>
+            {workGroups.length > 1 && (
+              <select
+                value={activeGroup ?? ""}
+                onChange={(e) => {
+                  const g = e.target.value;
+                  const first = workFragments.find((f) => fragmentGroup(f) === g);
+                  if (first) navigate(first.id);
+                }}
+              >
+                {workGroups.map((g) => <option key={g} value={g}>{g}</option>)}
+              </select>
+            )}
+            <div className="verse-strip">
+              {workGroups.map((g) => (
+                <button
+                  key={g}
+                  className={`pill${g === activeGroup ? " active" : ""}`}
+                  onClick={() => {
+                    const first = workFragments.find((f) => fragmentGroup(f) === g);
+                    if (first) navigate(first.id);
+                  }}
+                >
+                  {g}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
 
       {error && <p className="error">{error} — run `python -m sensus_pipeline.export_snapshot` first.</p>}
 
       {snap && (
         <div className="panels">
           {/* ── Reading pane ─────────────────────────────────────────── */}
-          <section className="panel">
-            <h2 className="panel-title">
-              <span className="ref">{book} {chapter}</span>
-              <span className="chapter-nav">
-                <button className="ctrl-btn" onClick={() => goChapter(-1)} disabled={chapterIdx <= 0} title="Previous chapter">‹</button>
-                <button className="ctrl-btn" onClick={() => goChapter(1)} disabled={chapterIdx >= chapters.length - 1} title="Next chapter">›</button>
-              </span>
-            </h2>
-            <div className="translation-tabs">
-              {chapterTranslations.map((t) => (
-                <button key={t} className={`tab${t === translation ? " active" : ""}`} onClick={() => setTranslation(t)}>
-                  {TRANSLATION_LABEL[t] ?? t}
-                </button>
-              ))}
-            </div>
-            <div className="reading-body">
-              {chapterVerses.map((a) => {
-                const v = (snap.versesByAnchor.get(a.id) ?? []).find((x) => x.translation === translation);
-                if (!v) return null;
-                return (
-                  <p
-                    key={a.id}
-                    id={`verse-${a.id}`}
-                    className={`verse-row${a.id === selected ? " selected" : ""}`}
-                    onClick={() => navigate(a.id)}
-                  >
-                    <sup className="vnum">{a.verse}</sup> {v.text}
-                  </p>
-                );
-              })}
-            </div>
-
-            <h3 className="section-title">
-              Parallel witness{selectedAnchor ? ` · ${selectedAnchor.chapter}:${selectedAnchor.verse}` : ""}
-            </h3>
-            {selectedAnchor && (snap.versesByAnchor.get(selectedAnchor.id) ?? []).map((v) => (
-              <div key={v.id} className="reader-verse">
-                <span className="translation-badge">{TRANSLATION_LABEL[v.translation] ?? v.translation}</span>
-                <div className="verse-text">{v.text}</div>
+          {sourceKind === "bible" ? (
+            <section className="panel">
+              <h2 className="panel-title">
+                <span className="ref">{book} {chapter}</span>
+                <span className="chapter-nav">
+                  <button className="ctrl-btn" onClick={() => goChapter(-1)} disabled={chapterIdx <= 0} title="Previous chapter">‹</button>
+                  <button className="ctrl-btn" onClick={() => goChapter(1)} disabled={chapterIdx >= chapters.length - 1} title="Next chapter">›</button>
+                </span>
+              </h2>
+              <div className="translation-tabs">
+                {chapterTranslations.map((t) => (
+                  <button key={t} className={`tab${t === translation ? " active" : ""}`} onClick={() => setTranslation(t)}>
+                    {TRANSLATION_LABEL[t] ?? t}
+                  </button>
+                ))}
               </div>
-            ))}
+              <div className="reading-body">
+                {chapterVerses.map((a) => {
+                  const v = (snap.versesByAnchor.get(a.id) ?? []).find((x) => x.translation === translation);
+                  if (!v) return null;
+                  return (
+                    <p
+                      key={a.id}
+                      id={`verse-${a.id}`}
+                      className={`verse-row${a.id === selected ? " selected" : ""}`}
+                      onClick={() => navigate(a.id)}
+                    >
+                      <sup className="vnum">{a.verse}</sup> {v.text}
+                    </p>
+                  );
+                })}
+              </div>
 
-            <h3 className="section-title">Patristic commentary</h3>
-            {(snap.fragmentsByAnchor.get(selected) ?? []).slice(0, 8).map((f) => (
-              <details key={f.id} className="commentary">
-                <summary>{f.label}</summary>
-                <p>{f.text}</p>
-              </details>
-            ))}
-            {!(snap.fragmentsByAnchor.get(selected) ?? []).length && (
-              <p className="empty">No commentary mapped to this verse yet.</p>
-            )}
-          </section>
+              <h3 className="section-title">
+                Parallel witness{selectedAnchor ? ` · ${selectedAnchor.chapter}:${selectedAnchor.verse}` : ""}
+              </h3>
+              {selectedAnchor && (snap.versesByAnchor.get(selectedAnchor.id) ?? []).map((v) => (
+                <div key={v.id} className="reader-verse">
+                  <span className="translation-badge">{TRANSLATION_LABEL[v.translation] ?? v.translation}</span>
+                  <div className="verse-text">{v.text}</div>
+                </div>
+              ))}
+
+              <h3 className="section-title">Patristic commentary</h3>
+              {(snap.fragmentsByAnchor.get(selected) ?? []).slice(0, 8).map((f) => (
+                <details key={f.id} className="commentary">
+                  <summary>{f.label}</summary>
+                  <p>{f.text}</p>
+                </details>
+              ))}
+              {!(snap.fragmentsByAnchor.get(selected) ?? []).length && (
+                <p className="empty">No commentary mapped to this verse yet.</p>
+              )}
+            </section>
+          ) : (
+            <section className="panel">
+              <h2 className="panel-title">
+                <span className="ref">{activeWork?.title ?? "Work"}</span>
+                <span className="muted">
+                  {activeWork?.author}{activeWork?.era ? ` · ${activeWork.era}` : ""}
+                </span>
+              </h2>
+              {groupFragments.map((f) => (
+                <div
+                  key={f.id}
+                  id={`frag-${f.id}`}
+                  className={`verse-row${f.id === selected ? " selected" : ""}`}
+                  onClick={() => navigate(f.id)}
+                >
+                  <div className="frag-label">{f.label}</div>
+                  <div className="verse-text fragment-body">{f.text}</div>
+                </div>
+              ))}
+              {activeWork && <p className="empty">Text: {activeWork.license}</p>}
+            </section>
+          )}
 
           {/* ── Graph pane ───────────────────────────────────────────── */}
           <section className="panel">
@@ -519,6 +697,9 @@ export default function App() {
                 layout={layoutOptions(layoutName) as never}
                 cy={onCy}
               />
+              {graph.nEdges === 0 && (
+                <div className="graph-empty">No relations mapped to this passage yet.</div>
+              )}
               {tooltip && (
                 <div className="graph-tooltip" style={{ left: tooltip.x + 14, top: tooltip.y + 14 }}>
                   {tooltip.text}
