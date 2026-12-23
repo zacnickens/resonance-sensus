@@ -95,6 +95,36 @@ body {
 
 /* ── Reader ─────────────────────────────────────────────────────── */
 
+.chapter-nav { display: flex; gap: 4px; margin-left: auto; }
+
+.translation-tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+
+.tab {
+  background: transparent; border: 1px solid var(--border);
+  color: var(--muted); padding: 2px 12px; border-radius: 6px;
+  cursor: pointer; font-size: 0.75rem;
+}
+.tab:hover { color: var(--fg); border-color: var(--border-2); }
+.tab.active { background: #2d3646; border-color: #4a5870; color: var(--fg-strong); }
+
+.reading-body { margin-bottom: 6px; }
+
+.verse-row {
+  margin: 0 0 4px; padding: 3px 8px;
+  font-size: 0.93rem; line-height: 1.62;
+  cursor: pointer; border-radius: 4px;
+  border-left: 2px solid transparent;
+}
+.verse-row:hover { background: #222831; }
+.verse-row.selected { background: #263043; border-left-color: var(--gold); }
+
+.vnum {
+  color: var(--gold); font-size: 0.66rem; margin-right: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ctrl-btn:disabled { opacity: 0.35; cursor: default; }
+
 .reader-verse { margin-bottom: 12px; }
 .translation-badge {
   display: inline-block; font-size: 0.62rem; text-transform: uppercase;

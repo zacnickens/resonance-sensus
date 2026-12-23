@@ -71,6 +71,7 @@ export default function App() {
   const [selected, setSelected] = useState<string>("cf:Matt.1:23");
   const [showComments, setShowComments] = useState(true);
   const [edgeSel, setEdgeSel] = useState<EdgeDetail | null>(null);
+  const [translation, setTranslation] = useState("drb");
   const cyRef = useRef<Core | null>(null);
 
   useEffect(() => {
@@ -86,6 +87,12 @@ export default function App() {
     if (!snap) return [];
     return snap.anchors.filter((a) => a.book === book && a.chapter === chapter);
   }, [snap, book, chapter]);
+
+  const chapterTranslations = useMemo(() => {
+    const present = new Set<string>();
+    for (const a of chapterVerses) for (const v of snap?.versesByAnchor.get(a.id) ?? []) present.add(v.translation);
+    return ["drb", "vulg", "sblgnt"].filter((t) => present.has(t));
+  }, [snap, chapterVerses]);
 
   const selectedAnchor: Anchor | undefined = snap?.anchorsById.get(selected);
 
@@ -192,6 +199,33 @@ export default function App() {
     });
   };
 
+  // Keep the focus verse inside the chapter being read.
+  useEffect(() => {
+    if (chapterVerses.length && !chapterVerses.some((a) => a.id === selected)) {
+      setSelected(chapterVerses[0].id);
+      setEdgeSel(null);
+    }
+    // `selected` intentionally read from closure: only chapter changes trigger this.
+  }, [chapterVerses]);
+
+  // Reading translation falls back when a chapter lacks it (e.g. Greek in the OT).
+  useEffect(() => {
+    if (chapterTranslations.length && !chapterTranslations.includes(translation)) {
+      setTranslation(chapterTranslations[0]);
+    }
+  }, [chapterTranslations, translation]);
+
+  // Bring the focused verse into view when selection changes (graph click, pill, verse click).
+  useEffect(() => {
+    document.getElementById(`verse-${selected}`)?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
+
+  const chapterIdx = chapters.indexOf(chapter);
+  const goChapter = (delta: number) => {
+    const next = chapters[chapterIdx + delta];
+    if (next !== undefined) setChapter(next);
+  };
+
   return (
     <div className="app">
       {/* ── Horizontal selector bar ─────────────────────────────────── */}
@@ -226,15 +260,46 @@ export default function App() {
           {/* ── Reading pane ─────────────────────────────────────────── */}
           <section className="panel">
             <h2 className="panel-title">
-              {selectedAnchor ? <span className="ref">{selectedAnchor.book} {selectedAnchor.chapter}:{selectedAnchor.verse}</span> : "Reader"}
-              <span className="muted">{selectedAnchor?.id}</span>
+              <span className="ref">{book} {chapter}</span>
+              <span className="chapter-nav">
+                <button className="ctrl-btn" onClick={() => goChapter(-1)} disabled={chapterIdx <= 0} title="Previous chapter">‹</button>
+                <button className="ctrl-btn" onClick={() => goChapter(1)} disabled={chapterIdx >= chapters.length - 1} title="Next chapter">›</button>
+              </span>
             </h2>
+            <div className="translation-tabs">
+              {chapterTranslations.map((t) => (
+                <button key={t} className={`tab${t === translation ? " active" : ""}`} onClick={() => setTranslation(t)}>
+                  {TRANSLATION_LABEL[t] ?? t}
+                </button>
+              ))}
+            </div>
+            <div className="reading-body">
+              {chapterVerses.map((a) => {
+                const v = (snap.versesByAnchor.get(a.id) ?? []).find((x) => x.translation === translation);
+                if (!v) return null;
+                return (
+                  <p
+                    key={a.id}
+                    id={`verse-${a.id}`}
+                    className={`verse-row${a.id === selected ? " selected" : ""}`}
+                    onClick={() => { setSelected(a.id); setEdgeSel(null); }}
+                  >
+                    <sup className="vnum">{a.verse}</sup> {v.text}
+                  </p>
+                );
+              })}
+            </div>
+
+            <h3 className="section-title">
+              Parallel witness{selectedAnchor ? ` · ${selectedAnchor.chapter}:${selectedAnchor.verse}` : ""}
+            </h3>
             {selectedAnchor && (snap.versesByAnchor.get(selectedAnchor.id) ?? []).map((v) => (
               <div key={v.id} className="reader-verse">
                 <span className="translation-badge">{TRANSLATION_LABEL[v.translation] ?? v.translation}</span>
                 <div className="verse-text">{v.text}</div>
               </div>
             ))}
+
             <h3 className="section-title">Patristic commentary</h3>
             {(snap.fragmentsByAnchor.get(selected) ?? []).slice(0, 8).map((f) => (
               <details key={f.id} className="commentary">
