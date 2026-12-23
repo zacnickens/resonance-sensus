@@ -43,33 +43,65 @@ type LayoutName = "fcose" | "concentric" | "breadthfirst" | "circle";
 
 const GRAPH_LAYOUT = {
   name: "fcose",
-  animate: false,
+  animate: true,
+  animationDuration: 450,
   fit: true,
-  padding: 40,
+  padding: 48,
   nodeRepulsion: 12000,
-  idealEdgeLength: 130,
+  idealEdgeLength: 140,
   edgeElasticity: 0.45,
   gravity: 0.25,
   numIter: 2500,
-  randomize: true,
+  // Incremental: start from current positions so refocusing feels continuous.
+  randomize: false,
 };
 
 function layoutOptions(name: LayoutName): Record<string, unknown> {
   if (name === "fcose") return GRAPH_LAYOUT;
-  if (name === "concentric") return { name, animate: false, fit: true, padding: 40, levelWidth: () => 2 };
-  return { name, animate: false, fit: true, padding: 40 };
+  if (name === "concentric") return { name, animate: true, animationDuration: 450, fit: true, padding: 48, levelWidth: () => 2 };
+  return { name, animate: true, animationDuration: 450, fit: true, padding: 48 };
 }
 
 const STYLESHEET = [
-  { selector: "node", style: { label: "data(label)", color: "#cfd6e0", "font-size": "9px", "text-wrap": "wrap", "text-max-width": "96px" } },
-  { selector: 'node[kind = "center"]', style: { shape: "star", "background-color": "#e8c977", width: 32, height: 32, "font-size": "12px", "font-weight": 700 } },
+  {
+    selector: "node",
+    style: {
+      label: "data(label)",
+      color: "#d4dae2",
+      "font-size": "10px",
+      "text-wrap": "wrap",
+      "text-max-width": "110px",
+      // Label plate keeps text legible over crossing edges.
+      "text-background-color": "#101216",
+      "text-background-opacity": 0.85,
+      "text-background-padding": "3px",
+      "text-background-shape": "roundrectangle",
+    },
+  },
+  {
+    selector: 'node[kind = "center"]',
+    style: {
+      shape: "star",
+      "background-color": "#e8c977",
+      width: 34,
+      height: 34,
+      "font-size": "12px",
+      "font-weight": 700,
+      color: "#f4e3b2",
+      "border-width": 2,
+      "border-color": "#8a6d2f",
+    },
+  },
   { selector: 'node[kind = "anchor"]', style: { shape: "ellipse", "background-color": "#3d74c9", width: 18, height: 18, "border-width": 1, "border-color": "#1b1e24" } },
-  { selector: 'node[kind = "fragment"]', style: { shape: "round-rectangle", "background-color": "#a3702c", width: 16, height: 11 } },
-  { selector: "node:selected", style: { "border-width": 2, "border-color": "#ffffff" } },
+  { selector: 'node[kind = "fragment"]', style: { shape: "round-rectangle", "background-color": "#a3702c", width: 16, height: 11, "border-width": 1, "border-color": "#1b1e24" } },
   { selector: "node.hover", style: { "border-width": 3, "border-color": "#e8c977" } },
+  { selector: "node:selected", style: { "border-width": 3, "border-color": "#ffffff" } },
   { selector: "edge", style: { width: "data(width)", "line-color": "data(color)", opacity: "data(opacity)", "target-arrow-shape": "triangle", "target-arrow-color": "data(color)", "curve-style": "bezier", "line-style": "solid", "arrow-scale": 0.7 } },
-  { selector: "edge[dashed = true]", style: { "line-style": "dashed" } },
-  { selector: "edge:selected", style: { width: 3, label: "data(type)", "font-size": "8px", color: "#c8cfd8", "text-background-color": "#14161a", "text-background-opacity": 0.9, "text-background-padding": "2px" } },
+  // Method encoding: curated = solid, computed = dashed, inferred = dotted.
+  { selector: 'edge[method = "computed"]', style: { "line-style": "dashed" } },
+  { selector: 'edge[method = "inferred"]', style: { "line-style": "dotted" } },
+  { selector: "edge.hover", style: { opacity: 1, width: 3 } },
+  { selector: "edge:selected", style: { width: 3, label: "data(type)", "font-size": "8px", color: "#e8c977", "text-background-color": "#101216", "text-background-opacity": 0.9, "text-background-padding": "3px" } },
 ];
 
 type EdgeDetail = {
@@ -232,7 +264,7 @@ export default function App() {
           color: EDGE_COLOR[e.type] ?? "#666",
           opacity: 0.25 + 0.75 * e.provenance.confidence,
           width: 1 + 1.6 * e.provenance.confidence,
-          dashed: e.provenance.method !== "curated",
+          method: e.provenance.method,
         },
       });
       i += 1;
@@ -363,12 +395,37 @@ export default function App() {
     setExpanded((prev) => (prev.includes(id) || prev.length >= MAX_EXPANDED ? prev : [...prev, id]));
   };
 
-  // Re-run the layout and reset the viewport whenever the graph or layout changes.
+  // ←/→ step through verses (or fragments) in canonical order.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      const s = snapRef.current;
+      if (!s) return;
+      const delta = e.key === "ArrowRight" ? 1 : -1;
+      if (sourceRef.current === "bible") {
+        const idx = s.anchors.findIndex((a) => a.id === selectedRef.current);
+        const next = s.anchors[idx + delta];
+        if (next) navigate(next.id);
+      } else if (workIdRef.current) {
+        const frags = s.fragmentsByWork.get(workIdRef.current) ?? [];
+        const idx = frags.findIndex((f) => f.id === selectedRef.current);
+        const next = frags[idx + delta];
+        if (next) navigate(next.id);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // navigate reads only refs/setState; binds once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Re-run the layout whenever the graph or layout changes (layouts fit themselves).
   useEffect(() => {
     const cy = cyRef.current;
     if (!cy || graph.elements.length === 0) return;
     cy.layout(layoutOptions(layoutName) as never).run();
-    cy.fit(undefined, 40);
   }, [graph, layoutName]);
 
   const fitGraph = () => cyRef.current?.fit(undefined, 40);
@@ -381,7 +438,6 @@ export default function App() {
     const cy = cyRef.current;
     if (!cy) return;
     cy.layout(layoutOptions(layoutName) as never).run();
-    cy.fit(undefined, 40);
   };
 
   const toggleType = (type: string) => {
@@ -445,6 +501,8 @@ export default function App() {
     });
 
     cy.on("mouseover", "node", (evt: EventObject) => {
+      evt.target.addClass("hover");
+      cy.container()?.style.setProperty("cursor", "pointer");
       const id = String(evt.target.id());
       const a = snapRef.current?.anchorsById.get(id);
       const f = snapRef.current?.fragmentsById.get(id);
@@ -454,6 +512,8 @@ export default function App() {
     });
 
     cy.on("mouseover", "edge", (evt: EventObject) => {
+      evt.target.addClass("hover");
+      cy.container()?.style.setProperty("cursor", "pointer");
       const d = graphRef.current.byId.get(String(evt.target.id()));
       if (!d) return;
       const pos = (evt as unknown as { renderedPosition?: { x: number; y: number } }).renderedPosition ?? { x: 0, y: 0 };
@@ -461,7 +521,11 @@ export default function App() {
       setTooltip({ x: pos.x, y: pos.y, text: `${d.type} · ${d.method} · ${Math.round(d.confidence * 100)}%${merged}` });
     });
 
-    cy.on("mouseout", () => setTooltip(null));
+    cy.on("mouseout", () => {
+      cy.elements().removeClass("hover");
+      cy.container()?.style.removeProperty("cursor");
+      setTooltip(null);
+    });
   };
 
   // Keep the focus verse inside the chapter being read (Bible view only).
@@ -485,7 +549,7 @@ export default function App() {
   // Bring the focused verse / fragment into view when selection changes.
   useEffect(() => {
     const elId = sourceKind === "bible" ? `verse-${selected}` : `frag-${selected}`;
-    document.getElementById(elId)?.scrollIntoView({ block: "nearest" });
+    document.getElementById(elId)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [selected, sourceKind, workGroup]);
 
   const chapterIdx = chapters.indexOf(chapter);
@@ -525,6 +589,27 @@ export default function App() {
 
       {/* ── Selector strip (book/chapter/verse OR work/group) ──────── */}
       <div className="selectorbar">
+        <nav className="breadcrumb" aria-label="Current passage">
+          {sourceKind === "bible" ? (
+            <>
+              <span className="crumb">Scripture</span>
+              <span className="crumb-sep" aria-hidden="true">›</span>
+              <span className="crumb current">
+                {book} {chapter}{selectedAnchor ? `:${selectedAnchor.verse}` : ""}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="crumb">{activeWork?.short ?? activeWork?.title ?? "Work"}</span>
+              {activeGroup && (
+                <>
+                  <span className="crumb-sep" aria-hidden="true">›</span>
+                  <span className="crumb current">{activeGroup}</span>
+                </>
+              )}
+            </>
+          )}
+        </nav>
         {sourceKind === "bible" ? (
           <>
             <select value={book} onChange={(e) => { setBook(e.target.value); setChapter(1); }}>
@@ -606,7 +691,8 @@ export default function App() {
                       className={`verse-row${a.id === selected ? " selected" : ""}`}
                       onClick={() => navigate(a.id)}
                     >
-                      <sup className="vnum">{a.verse}</sup> {v.text}
+                      <span className="vnum">{a.verse}</span>
+                      <span className="vtext">{v.text}</span>
                     </p>
                   );
                 })}
@@ -617,7 +703,7 @@ export default function App() {
               </h3>
               {selectedAnchor && (snap.versesByAnchor.get(selectedAnchor.id) ?? []).map((v) => (
                 <div key={v.id} className="reader-verse">
-                  <span className="translation-badge">{TRANSLATION_LABEL[v.translation] ?? v.translation}</span>
+                  <span className={`translation-badge t-${v.translation}`}>{TRANSLATION_LABEL[v.translation] ?? v.translation}</span>
                   <div className="verse-text">{v.text}</div>
                 </div>
               ))}
@@ -645,7 +731,7 @@ export default function App() {
                 <div
                   key={f.id}
                   id={`frag-${f.id}`}
-                  className={`verse-row${f.id === selected ? " selected" : ""}`}
+                  className={`verse-row frag-row${f.id === selected ? " selected" : ""}`}
                   onClick={() => navigate(f.id)}
                 >
                   <div className="frag-label">{f.label}</div>
@@ -711,15 +797,21 @@ export default function App() {
                 <div className="graph-empty">No relations mapped to this passage yet.</div>
               )}
               {tooltip && (
-                <div className="graph-tooltip" style={{ left: tooltip.x + 14, top: tooltip.y + 14 }}>
+                <div
+                  className="graph-tooltip"
+                  style={{
+                    left: `min(${tooltip.x + 14}px, calc(100% - 292px))`,
+                    top: `min(${tooltip.y + 14}px, calc(100% - 60px))`,
+                  }}
+                >
                   {tooltip.text}
                 </div>
               )}
             </div>
 
             <div className="graph-hint">
-              Click a verse to focus it · double-click a verse to expand its neighbors · click a line for provenance ·
-              dashed = computed / inferred
+              ←/→ step through verses · click a verse to focus it · double-click a verse to expand its neighbors ·
+              click a line for provenance · solid = curated · dashed = computed · dotted = inferred
             </div>
 
             {/* Inspection panel: provenance of a clicked relation, or a fragment's text */}
@@ -729,6 +821,9 @@ export default function App() {
                   <div className="row1">
                     <span className="etype" style={{ color: EDGE_COLOR[inspect.detail.type] ?? "#cfd6e0" }}>{inspect.detail.type}</span>
                     <span className={`method ${inspect.detail.method}`}>{inspect.detail.method}</span>
+                    <span className="conf-meter" aria-hidden="true">
+                      <span style={{ width: `${inspect.detail.confidence * 100}%` }} />
+                    </span>
                     <span>confidence {(inspect.detail.confidence * 100).toFixed(0)}%</span>
                     <span style={{ color: "#6d7580" }}>source: {inspect.detail.source}</span>
                     {inspect.detail.count > 1 && <span style={{ color: "#6d7580" }}>×{inspect.detail.count} merged</span>}
