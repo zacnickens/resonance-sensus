@@ -1,7 +1,7 @@
 # Resonance Sensus — container stack
 #
 #   docker compose up -d --build          → web app on http://localhost:8080
-#   docker compose --profile ai up -d     → also start Ollama on :11434
+#   docker compose --profile ai up -d     → also sidecar :8765 + Ollama :11434
 #   docker compose --profile corpus run --rm pipeline   → rebuild the snapshot
 #
 # Snapshot: baked into the image at build time from app/public/snapshot.
@@ -25,6 +25,23 @@ services:
     image: resonance-sensus-pipeline:local
     volumes:
       - ./app/public/snapshot:/out
+
+  sidecar:
+    profiles: ["ai"]
+    build:
+      context: .
+      dockerfile: deploy/sidecar.Dockerfile
+    image: resonance-sensus-sidecar:local
+    ports:
+      - "8765:8765"
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: qwen3.6:27b
+    volumes:
+      - ./graph:/app/graph:ro
+    depends_on:
+      - ollama
+    restart: unless-stopped
 
   ollama:
     profiles: ["ai"]

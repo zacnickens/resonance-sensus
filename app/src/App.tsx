@@ -10,6 +10,9 @@ import { fragmentGroup, loadSnapshot, type Edge, type Fragment, type Snapshot } 
 
 cytoscape.use(fcose);
 
+// Local AI sidecar (see pipeline/sensus_pipeline/sidecar.py)
+const API_BASE = "http://localhost:8765";
+
 const TRANSLATION_LABEL: Record<string, string> = {
   drb: "Douay-Rheims",
   vulg: "Vulgate",
@@ -128,6 +131,43 @@ type HistoryEntry = {
   group: string | null;
 };
 
+type AskCitation = {
+  n: number;
+  id: string;
+  anchor: string | null;
+  kind: "verse" | "fragment";
+  label: string;
+  text: string;
+};
+
+type AskResult = {
+  answer: string;
+  citations: AskCitation[];
+  invalid_citations: number[];
+  model: string;
+  context_entries: number;
+};
+
+function AnswerText({ answer, citations, onCite }: { answer: string; citations: AskCitation[]; onCite: (id: string) => void }) {
+  const byN = new Map(citations.map((c) => [c.n, c]));
+  return (
+    <>
+      {answer.split(/(\[\d+\])/g).map((part, i) => {
+        const m = /^\[(\d+)\]$/.exec(part);
+        if (!m) return <span key={i}>{part}</span>;
+        const c = byN.get(Number(m[1]));
+        if (!c) return <span key={i} className="cite-invalid">[{m[1]}]</span>;
+        const target = c.anchor;
+        return (
+          <button key={i} className="cite-ref" title={c.label} disabled={!target} onClick={() => target && onCite(target)}>
+            [{c.n}]
+          </button>
+        );
+      })}
+    </>
+  );
+}
+
 export default function App() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -145,6 +185,12 @@ export default function App() {
   const [translation, setTranslation] = useState("drb");
   const [inspect, setInspect] = useState<Inspect | null>(null);
   const [tooltip, setTooltip] = useState<Tooltip | null>(null);
+  const [paneMode, setPaneMode] = useState<"read" | "ask">("read");
+  const [question, setQuestion] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [askError, setAskError] = useState<string | null>(null);
+  const [askResult, setAskResult] = useState<AskResult | null>(null);
+  const [sidecarOk, setSidecarOk] = useState<boolean | null>(null);
   const cyRef = useRef<Core | null>(null);
   const lastBibleRef = useRef<string>("cf:Matt.1:23");
 
@@ -157,6 +203,20 @@ export default function App() {
   useEffect(() => {
     refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Poll the local AI sidecar's health (cheap localhost GET).
+  useEffect(() => {
+    let alive = true;
+    const check = () => {
+      fetch(API_BASE + "/api/health")
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((d) => { if (alive) setSidecarOk(!!d.ok); })
+        .catch(() => { if (alive) setSidecarOk(false); });
+    };
+    check();
+    const timer = window.setInterval(check, 15000);
+    return () => { alive = false; window.clearInterval(timer); };
   }, []);
 
   const chapters = useMemo(() => {
@@ -558,6 +618,94 @@ export default function App() {
     if (next !== undefined) setChapter(next);
   };
 
+  const focusLabel = sourceKind === "bible"
+    ? selectedAnchor ? `${selectedAnchor.book} ${selectedAnchor.chapter}:${selectedAnchor.verse}` : ""
+    : activeWork?.short ?? activeWork?.title ?? "";
+
+  const ask = async () => {
+    const q = question.trim() || `Explain ${focusLabel || "the selected passage"}.`;
+    setAsking(true);
+    setAskError(null);
+    try {
+      const res = await fetch(API_BASE + "/api/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: q, focus: sourceKind === "bible" ? selected : null }),
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status + ": " + (await res.text()).slice(0, 300));
+      const data = (await res.json()) as AskResult & { error?: string };
+      if (data.error) throw new Error(data.error);
+      setAskResult(data);
+      setSidecarOk(true);
+    } catch (e) {
+      setSidecarOk(false);
+      setAskError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setAsking(false);
+    }
+  };
+
+  const modeTabs = (
+    <div className="pane-modes">
+      <button className={`tab${paneMode === "read" ? " active" : ""}`} onClick={() => setPaneMode("read")}>Read</button>
+      <button className={`tab${paneMode === "ask" ? " active" : ""}`} onClick={() => setPaneMode("ask")}>Ask</button>
+      {paneMode === "ask" && (
+        <span className={`sidecar-status${sidecarOk === false ? " down" : ""}`}>
+          {sidecarOk === null ? "checking sidecar…" : sidecarOk ? "sidecar connected" : "sidecar offline"}
+        </span>
+      )}
+    </div>
+  );
+
+  const askPanel = (
+    <div className="ask-pane">
+      {sidecarOk === false && (
+        <div className="ask-offline">
+          <span><strong>Sidecar offline.</strong> Start it from the project root:</span>
+          <code>cd pipeline &amp;&amp; ../.venv/bin/python -m sensus_pipeline.sidecar</code>
+        </div>
+      )}
+      <textarea
+        className="ask-input"
+        rows={3}
+        placeholder={focusLabel ? `Ask about ${focusLabel} or anything in the corpus…` : "Ask a question about Scripture, the Fathers, or the Summa…"}
+        value={question}
+        onChange={(e) => setQuestion(e.target.value)}
+      />
+      <div className="ask-actions">
+        <button className="ctrl-btn primary" onClick={ask} disabled={asking}>{asking ? "Thinking…" : "Ask"}</button>
+        <button className="ctrl-btn" onClick={() => { setQuestion(""); setAskResult(null); setAskError(null); }} disabled={asking}>Clear</button>
+        {focusLabel && <span className="ask-focus">focus: {focusLabel}</span>}
+      </div>
+      {askError && <p className="error">{askError}</p>}
+      {askResult && (
+        <div className="ask-result">
+          <div className="ask-answer">
+            <AnswerText answer={askResult.answer} citations={askResult.citations} onCite={navigate} />
+          </div>
+          {askResult.invalid_citations.length > 0 && (
+            <p className="error">Model cited entries outside the supplied context (ignored): {askResult.invalid_citations.join(", ")}</p>
+          )}
+          {askResult.citations.length > 0 && (
+            <div className="ask-citations">
+              {askResult.citations.map((c) => (
+                <button
+                  key={c.n}
+                  className="cite-chip"
+                  title={c.label}
+                  onClick={() => { const target = c.anchor ?? c.id; if (target.startsWith("cf:") || snap?.fragmentsById.has(target)) navigate(target); }}
+                >
+                  <span className="cite-n">[{c.n}]</span> {c.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="ask-meta">model: {askResult.model} · {askResult.context_entries} context entries</div>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="app">
       {/* ── Top-level menu ─────────────────────────────────────────── */}
@@ -666,6 +814,9 @@ export default function App() {
           {/* ── Reading pane ─────────────────────────────────────────── */}
           {sourceKind === "bible" ? (
             <section className="panel">
+              {modeTabs}
+              {paneMode === "ask" ? askPanel : (
+              <>
               <h2 className="panel-title">
                 <span className="ref">{book} {chapter}</span>
                 <span className="chapter-nav">
@@ -718,9 +869,14 @@ export default function App() {
               {!(snap.fragmentsByAnchor.get(selected) ?? []).length && (
                 <p className="empty">No commentary mapped to this verse yet.</p>
               )}
+              </>
+              )}
             </section>
           ) : (
             <section className="panel">
+              {modeTabs}
+              {paneMode === "ask" ? askPanel : (
+              <>
               <h2 className="panel-title">
                 <span className="ref">{activeWork?.title ?? "Work"}</span>
                 <span className="muted">
@@ -739,6 +895,8 @@ export default function App() {
                 </div>
               ))}
               {activeWork && <p className="empty">Text: {activeWork.license}</p>}
+              </>
+              )}
             </section>
           )}
 

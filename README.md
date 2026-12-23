@@ -90,6 +90,29 @@ docker run --rm -p 8080:80 \
   -v "$PWD/app/public/snapshot:/usr/share/nginx/html/snapshot:ro" resonance-sensus
 ```
 
+## AI sidecar (P2)
+
+The Ask pane in the reading pane talks to a local sidecar (Python stdlib HTTP
+server over Kuzu + Ollama). It enforces constrained citation: the model may only
+cite numbered context entries, and the server validates every citation index.
+
+```bash
+# run locally (project venv has kuzu; graph/sensus.kuzu must exist)
+cd pipeline && ../.venv/bin/python -m sensus_pipeline.sidecar --port 8765
+# optional flags: --model qwen3.6:27b --ollama http://localhost:11434 --db ../graph/sensus.kuzu
+
+# check
+curl http://localhost:8765/api/health
+curl "http://localhost:8765/api/neighbors/cf:Matt.1:23?limit=5"
+```
+
+Endpoints: `/api/health`, `/api/verse/<anchor>`, `/api/neighbors/<node>`,
+`/api/search?q=...`, `POST /api/ask {"question": "...", "focus": "cf:Matt.1:23"}`.
+
+In containers: `docker compose --profile ai up -d` starts the sidecar (mounted
+`graph/` volume) and Ollama; pull a model with
+`docker compose exec ollama ollama pull qwen3.6:27b`.
+
 Notes:
 - Snapshot payloads are gzip-compressed on the wire by nginx; the image is
   roughly 150 MB (the snapshot dominates).

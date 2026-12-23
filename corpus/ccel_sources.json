@@ -1,0 +1,395 @@
+{
+  "note": "CCEL ThML volumes for the Tier-2 corpus. Adapter: sensus_pipeline.adapters.ccel_thml. Titles are refined from ThML DC.Title at ingest.",
+  "sources": [
+    {
+      "id": "anf01",
+      "work_id": "work:anf-01",
+      "short": "ANF 1",
+      "title": "Ante-Nicene Fathers, Vol. 1",
+      "author": "ed. Alexander Roberts & James Donaldson",
+      "era": "1885",
+      "license": "public domain (ANF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/anf01.xml"
+    },
+    {
+      "id": "anf02",
+      "work_id": "work:anf-02",
+      "short": "ANF 2",
+      "title": "Ante-Nicene Fathers, Vol. 2",
+      "author": "ed. Alexander Roberts & James Donaldson",
+      "era": "1885",
+      "license": "public domain (ANF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/anf02.xml"
+    },
+    {
+      "id": "anf03",
+      "work_id": "work:anf-03",
+      "short": "ANF 3",
+      "title": "Ante-Nicene Fathers, Vol. 3",
+      "author": "ed. Alexander Roberts & James Donaldson",
+      "era": "1885",
+      "license": "public domain (ANF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/anf03.xml"
+    },
+    {
+      "id": "anf04",
+      "work_id": "work:anf-04",
+      "short": "ANF 4",
+      "title": "Ante-Nicene Fathers, Vol. 4",
+      "author": "ed. Alexander Roberts & James Donaldson",
+      "era": "1885",
+      "license": "public domain (ANF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/anf04.xml"
+    },
+    {
+      "id": "anf05",
+      "work_id": "work:anf-05",
+      "short": "ANF 5",
+      "title": "Ante-Nicene Fathers, Vol. 5",
+      "author": "ed. Alexander Roberts & James Donaldson",
+      "era": "1885",
+      "license": "public domain (ANF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/anf05.xml"
+    },
+    {
+      "id": "anf06",
+      "work_id": "work:anf-06",
+      "short": "ANF 6",
+      "title": "Ante-Nicene Fathers, Vol. 6",
+      "author": "ed. Alexander Roberts & James Donaldson",
+      "era": "1885",
+      "license": "public domain (ANF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/anf06.xml"
+    },
+    {
+      "id": "anf07",
+      "work_id": "work:anf-07",
+      "short": "ANF 7",
+      "title": "Ante-Nicene Fathers, Vol. 7",
+      "author": "ed. Alexander Roberts & James Donaldson",
+      "era": "1885",
+      "license": "public domain (ANF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/anf07.xml"
+    },
+    {
+      "id": "anf08",
+      "work_id": "work:anf-08",
+      "short": "ANF 8",
+      "title": "Ante-Nicene Fathers, Vol. 8",
+      "author": "ed. Alexander Roberts & James Donaldson",
+      "era": "1885",
+      "license": "public domain (ANF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/anf08.xml"
+    },
+    {
+      "id": "anf09",
+      "work_id": "work:anf-09",
+      "short": "ANF 9",
+      "title": "Ante-Nicene Fathers, Vol. 9",
+      "author": "ed. Alexander Roberts & James Donaldson",
+      "era": "1885",
+      "license": "public domain (ANF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/anf09.xml"
+    },
+    {
+      "id": "anf10",
+      "work_id": "work:anf-10",
+      "short": "ANF 10",
+      "title": "Ante-Nicene Fathers, Vol. 10",
+      "author": "ed. Alexander Roberts & James Donaldson",
+      "era": "1885",
+      "license": "public domain (ANF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/anf10.xml"
+    },
+    {
+      "id": "npnf101",
+      "work_id": "work:npnf1-01",
+      "short": "NPNF1-01",
+      "title": "Nicene and Post-Nicene Fathers, Series I, Vol. 1",
+      "author": "ed. Philip Schaff",
+      "era": "1886",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf101.xml"
+    },
+    {
+      "id": "npnf102",
+      "work_id": "work:npnf1-02",
+      "short": "NPNF1-02",
+      "title": "Nicene and Post-Nicene Fathers, Series I, Vol. 2",
+      "author": "ed. Philip Schaff",
+      "era": "1886",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf102.xml"
+    },
+    {
+      "id": "npnf103",
+      "work_id": "work:npnf1-03",
+      "short": "NPNF1-03",
+      "title": "Nicene and Post-Nicene Fathers, Series I, Vol. 3",
+      "author": "ed. Philip Schaff",
+      "era": "1886",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf103.xml"
+    },
+    {
+      "id": "npnf104",
+      "work_id": "work:npnf1-04",
+      "short": "NPNF1-04",
+      "title": "Nicene and Post-Nicene Fathers, Series I, Vol. 4",
+      "author": "ed. Philip Schaff",
+      "era": "1886",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf104.xml"
+    },
+    {
+      "id": "npnf105",
+      "work_id": "work:npnf1-05",
+      "short": "NPNF1-05",
+      "title": "Nicene and Post-Nicene Fathers, Series I, Vol. 5",
+      "author": "ed. Philip Schaff",
+      "era": "1886",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf105.xml"
+    },
+    {
+      "id": "npnf106",
+      "work_id": "work:npnf1-06",
+      "short": "NPNF1-06",
+      "title": "Nicene and Post-Nicene Fathers, Series I, Vol. 6",
+      "author": "ed. Philip Schaff",
+      "era": "1886",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf106.xml"
+    },
+    {
+      "id": "npnf107",
+      "work_id": "work:npnf1-07",
+      "short": "NPNF1-07",
+      "title": "Nicene and Post-Nicene Fathers, Series I, Vol. 7",
+      "author": "ed. Philip Schaff",
+      "era": "1886",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf107.xml"
+    },
+    {
+      "id": "npnf108",
+      "work_id": "work:npnf1-08",
+      "short": "NPNF1-08",
+      "title": "Nicene and Post-Nicene Fathers, Series I, Vol. 8",
+      "author": "ed. Philip Schaff",
+      "era": "1886",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf108.xml"
+    },
+    {
+      "id": "npnf109",
+      "work_id": "work:npnf1-09",
+      "short": "NPNF1-09",
+      "title": "Nicene and Post-Nicene Fathers, Series I, Vol. 9",
+      "author": "ed. Philip Schaff",
+      "era": "1886",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf109.xml"
+    },
+    {
+      "id": "npnf110",
+      "work_id": "work:npnf1-10",
+      "short": "NPNF1-10",
+      "title": "Nicene and Post-Nicene Fathers, Series I, Vol. 10",
+      "author": "ed. Philip Schaff",
+      "era": "1886",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf110.xml"
+    },
+    {
+      "id": "npnf111",
+      "work_id": "work:npnf1-11",
+      "short": "NPNF1-11",
+      "title": "Nicene and Post-Nicene Fathers, Series I, Vol. 11",
+      "author": "ed. Philip Schaff",
+      "era": "1886",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf111.xml"
+    },
+    {
+      "id": "npnf112",
+      "work_id": "work:npnf1-12",
+      "short": "NPNF1-12",
+      "title": "Nicene and Post-Nicene Fathers, Series I, Vol. 12",
+      "author": "ed. Philip Schaff",
+      "era": "1886",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf112.xml"
+    },
+    {
+      "id": "npnf113",
+      "work_id": "work:npnf1-13",
+      "short": "NPNF1-13",
+      "title": "Nicene and Post-Nicene Fathers, Series I, Vol. 13",
+      "author": "ed. Philip Schaff",
+      "era": "1886",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf113.xml"
+    },
+    {
+      "id": "npnf114",
+      "work_id": "work:npnf1-14",
+      "short": "NPNF1-14",
+      "title": "Nicene and Post-Nicene Fathers, Series I, Vol. 14",
+      "author": "ed. Philip Schaff",
+      "era": "1886",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf114.xml"
+    },
+    {
+      "id": "npnf201",
+      "work_id": "work:npnf2-01",
+      "short": "NPNF2-01",
+      "title": "Nicene and Post-Nicene Fathers, Series II, Vol. 1",
+      "author": "ed. Philip Schaff & Henry Wace",
+      "era": "1890",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf201.xml"
+    },
+    {
+      "id": "npnf202",
+      "work_id": "work:npnf2-02",
+      "short": "NPNF2-02",
+      "title": "Nicene and Post-Nicene Fathers, Series II, Vol. 2",
+      "author": "ed. Philip Schaff & Henry Wace",
+      "era": "1890",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf202.xml"
+    },
+    {
+      "id": "npnf203",
+      "work_id": "work:npnf2-03",
+      "short": "NPNF2-03",
+      "title": "Nicene and Post-Nicene Fathers, Series II, Vol. 3",
+      "author": "ed. Philip Schaff & Henry Wace",
+      "era": "1890",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf203.xml"
+    },
+    {
+      "id": "npnf204",
+      "work_id": "work:npnf2-04",
+      "short": "NPNF2-04",
+      "title": "Nicene and Post-Nicene Fathers, Series II, Vol. 4",
+      "author": "ed. Philip Schaff & Henry Wace",
+      "era": "1890",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf204.xml"
+    },
+    {
+      "id": "npnf205",
+      "work_id": "work:npnf2-05",
+      "short": "NPNF2-05",
+      "title": "Nicene and Post-Nicene Fathers, Series II, Vol. 5",
+      "author": "ed. Philip Schaff & Henry Wace",
+      "era": "1890",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf205.xml"
+    },
+    {
+      "id": "npnf206",
+      "work_id": "work:npnf2-06",
+      "short": "NPNF2-06",
+      "title": "Nicene and Post-Nicene Fathers, Series II, Vol. 6",
+      "author": "ed. Philip Schaff & Henry Wace",
+      "era": "1890",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf206.xml"
+    },
+    {
+      "id": "npnf207",
+      "work_id": "work:npnf2-07",
+      "short": "NPNF2-07",
+      "title": "Nicene and Post-Nicene Fathers, Series II, Vol. 7",
+      "author": "ed. Philip Schaff & Henry Wace",
+      "era": "1890",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf207.xml"
+    },
+    {
+      "id": "npnf208",
+      "work_id": "work:npnf2-08",
+      "short": "NPNF2-08",
+      "title": "Nicene and Post-Nicene Fathers, Series II, Vol. 8",
+      "author": "ed. Philip Schaff & Henry Wace",
+      "era": "1890",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf208.xml"
+    },
+    {
+      "id": "npnf209",
+      "work_id": "work:npnf2-09",
+      "short": "NPNF2-09",
+      "title": "Nicene and Post-Nicene Fathers, Series II, Vol. 9",
+      "author": "ed. Philip Schaff & Henry Wace",
+      "era": "1890",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf209.xml"
+    },
+    {
+      "id": "npnf210",
+      "work_id": "work:npnf2-10",
+      "short": "NPNF2-10",
+      "title": "Nicene and Post-Nicene Fathers, Series II, Vol. 10",
+      "author": "ed. Philip Schaff & Henry Wace",
+      "era": "1890",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf210.xml"
+    },
+    {
+      "id": "npnf211",
+      "work_id": "work:npnf2-11",
+      "short": "NPNF2-11",
+      "title": "Nicene and Post-Nicene Fathers, Series II, Vol. 11",
+      "author": "ed. Philip Schaff & Henry Wace",
+      "era": "1890",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf211.xml"
+    },
+    {
+      "id": "npnf212",
+      "work_id": "work:npnf2-12",
+      "short": "NPNF2-12",
+      "title": "Nicene and Post-Nicene Fathers, Series II, Vol. 12",
+      "author": "ed. Philip Schaff & Henry Wace",
+      "era": "1890",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf212.xml"
+    },
+    {
+      "id": "npnf213",
+      "work_id": "work:npnf2-13",
+      "short": "NPNF2-13",
+      "title": "Nicene and Post-Nicene Fathers, Series II, Vol. 13",
+      "author": "ed. Philip Schaff & Henry Wace",
+      "era": "1890",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf213.xml"
+    },
+    {
+      "id": "npnf214",
+      "work_id": "work:npnf2-14",
+      "short": "NPNF2-14",
+      "title": "Nicene and Post-Nicene Fathers, Series II, Vol. 14",
+      "author": "ed. Philip Schaff & Henry Wace",
+      "era": "1890",
+      "license": "public domain (NPNF translations; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/schaff/npnf214.xml"
+    },
+    {
+      "id": "summa",
+      "work_id": "work:summa",
+      "short": "Summa Theologiae",
+      "title": "Summa Theologiae",
+      "author": "Thomas Aquinas (tr. Fathers of the English Dominican Province)",
+      "era": "1265-1273",
+      "license": "public domain (Benziger ed.; CCEL ThML)",
+      "url": "https://www.ccel.org/ccel/aquinas/summa.xml"
+    }
+  ]
+}
