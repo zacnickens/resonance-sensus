@@ -117,6 +117,13 @@ class Graph:
             return None
         return {"id": fragment_id, "work": rows[0][0], "label": rows[0][1], "text": rows[0][2]}
 
+    def fragments_for_anchor(self, anchor_id: str, limit: int = 4) -> list[dict]:
+        """Patristic/scholastic fragments directly commenting on an anchor."""
+        rows = self._rows(
+            "MATCH (f:Fragment)-[:COMMENTS_ON]->(a:Anchor {id: $id}) RETURN f.id, f.label, f.text "
+            f"LIMIT {int(limit)}", {"id": anchor_id})
+        return [{"id": r[0], "label": r[1], "text": r[2]} for r in rows]
+
     def neighbors(self, node_id: str, limit: int = 30) -> list[dict]:
         edges: list[dict] = []
 
@@ -265,6 +272,9 @@ class Service:
                     add(v["id"], focus, "verse",
                         f"{anchor['label']} · {TRANSLATION_LABEL.get(v['translation'], v['translation'])}",
                         v["text"])
+                # direct commentary from the graph (Catena Aurea, etc.)
+                for frag in self.graph.fragments_for_anchor(focus, limit=4):
+                    add(frag["id"], focus, "fragment", frag["label"], frag["text"])
                 # direct neighbors (cross-references first by confidence)
                 for e in self.graph.neighbors(focus, limit=40):
                     other = e["dst"] if e["src"] == focus else e["src"]
