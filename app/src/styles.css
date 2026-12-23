@@ -463,3 +463,9 @@ details.commentary p {
 .cite-chip:hover { border-color: #4a5870; }
 .cite-n { color: var(--gold, #e8c977); }
 .ask-meta { margin-top: 8px; font-size: 0.68rem; color: var(--muted-2, #6d7580); }
+
+.source-select {
+  background: #242a33; color: var(--fg, #d7dce3);
+  border: 1px solid var(--border-2, #333842); border-radius: 6px;
+  padding: 3px 8px; font-size: 0.8rem; max-width: 260px;
+}

@@ -717,15 +717,20 @@ export default function App() {
           <button className={`source-tab${sourceKind === "bible" ? " active" : ""}`} onClick={openBible}>
             Scripture
           </button>
-          {snap?.works.map((w) => (
-            <button
-              key={w.id}
-              className={`source-tab${sourceKind === "work" && workId === w.id ? " active" : ""}`}
-              onClick={() => openWork(w.id)}
-            >
-              {w.short ?? w.title}
-            </button>
-          ))}
+          <select
+            className="source-select"
+            aria-label="Library"
+            value={sourceKind === "work" ? workId ?? "" : ""}
+            onChange={(e) => {
+              if (e.target.value) openWork(e.target.value);
+              else openBible();
+            }}
+          >
+            <option value="">Library ({snap?.works.length ?? 0} works)…</option>
+            {snap?.works.map((w) => (
+              <option key={w.id} value={w.id}>{w.short ?? w.title}</option>
+            ))}
+          </select>
         </nav>
         <button className="source-tab" onClick={refresh} title="Reload corpus snapshot from disk">
           ↻ Reload

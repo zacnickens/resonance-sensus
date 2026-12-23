@@ -92,16 +92,6 @@
       "url": "https://www.ccel.org/ccel/schaff/anf09.xml"
     },
     {
-      "id": "anf10",
-      "work_id": "work:anf-10",
-      "short": "ANF 10",
-      "title": "Ante-Nicene Fathers, Vol. 10",
-      "author": "ed. Alexander Roberts & James Donaldson",
-      "era": "1885",
-      "license": "public domain (ANF translations; CCEL ThML)",
-      "url": "https://www.ccel.org/ccel/schaff/anf10.xml"
-    },
-    {
       "id": "npnf101",
       "work_id": "work:npnf1-01",
       "short": "NPNF1-01",
@@ -390,6 +380,13 @@
       "era": "1265-1273",
       "license": "public domain (Benziger ed.; CCEL ThML)",
       "url": "https://www.ccel.org/ccel/aquinas/summa.xml"
+    }
+  ],
+  "excluded": [
+    {
+      "id": "anf10",
+      "reason": "CCEL ANF10 (Bibliographic Synopsis; General Index) is image-only: 280 PNG page scans, no machine-readable prose (1 fragment of page numbers, 0 edges). OCR would be required upstream; excluded from the registry.",
+      "evidence": "workflow ccel-tier2-ingest run wf_NF78ufuorW8APyOd, agent anf10"
     }
   ]
 }

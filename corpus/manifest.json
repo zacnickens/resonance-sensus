@@ -60,12 +60,13 @@
       "notes": "12,692 father-attributed fragments, 110,304 edges (71,731 COMMENTS_ON + 38,573 WORK_QUOTES), 117 unresolved citations logged."
     },
     {
-      "id": "ccel-thml", "tier": 2, "status": "ingesting",
-      "title": "CCEL ThML volumes: ANF (10), NPNF Series I (14), Series II (14), Summa Theologiae (1)",
+      "id": "ccel-thml", "tier": 2, "status": "ingested",
+      "title": "CCEL ThML volumes: ANF (9), NPNF Series I (14), Series II (14), Summa Theologiae (1)",
       "lang": "en", "license": "public domain translations (CCEL ThML; verify CCEL redistribution terms)",
       "registry": "corpus/ccel_sources.json",
       "adapter": "sensus_pipeline.adapters.ccel_thml",
-      "notes": "39 volumes, generic leaf-div adapter + scripRef osisRef edges. Per-volume ingest+verify via workflow ccel-tier2-ingest."
+      "known_gaps": [],
+      "notes": "38 volumes ingested (22,106 fragments; 97,743 WORK_QUOTES edges). anf10 excluded: image-only scans (no machine-readable text). Verified per-volume by workflow ccel-tier2-ingest, run wf_NF78ufuorW8APyOd on subq/subq-savant-1.4#low + kimi-k3 audit: validate PASS, all edge dst valid canon OSIS, unique work_ids. 814 unresolved source refs (malformed/non-canon CCEL markup) logged in per-volume reports."
     },
     {
       "id": "ccel-anf", "tier": 2, "status": "candidate",
