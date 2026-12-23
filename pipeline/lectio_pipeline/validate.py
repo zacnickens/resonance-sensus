@@ -19,6 +19,14 @@ from .models import Canon, NORMALIZED_DIR
 
 FAILURES: list[str] = []
 
+# Per-translation canon scope: None = whole 73-book canon, "NT" = New Testament only.
+TRANSLATION_SCOPE = {"drb": None, "vulg": None, "sblgnt": "NT"}
+
+ANCHOR_ID = re.compile(r"^cf:[A-Za-z0-9]+\.\d+:\d+$")
+FRAG_ID = re.compile(r"^[a-z0-9]+(\.[A-Za-z0-9]+)+$")
+ANCHOR_ANCHOR = {"CROSS_REFERENCES", "QUOTES", "FULFILLS", "ALLUDES_TO", "PARALLEL"}
+FRAG_ANCHOR = {"COMMENTS_ON", "WORK_QUOTES"}
+
 SPOT_CHECKS = {
     "drb": {
         "Gen.1:1": "beginning",
@@ -26,6 +34,15 @@ SPOT_CHECKS = {
         "John.1:1": "Word",
         "Tob.1:1": "Tobias",     # deuterocanon presence check
         "Sir.1:1": "wisdom",
+        "Ps.115:1": "believed",  # renumbered from MT-franken-numbering
+        "Ps.147:1": "Jerusalem",  # renumbered
+        "Mal.4:1": "furnace",     # patched from drbo.org Challoner
+        "Esth.11:1": "Dositheus",  # patched; Dositheus colophon heads the additions
+    },
+    "sblgnt": {
+        "Matt.1:1": "Βίβλος",
+        "John.1:1": "Λόγος",
+        "Rev.22:21": "χάρις",
     },
     "vulg": {
         "Gen.1:1": "principio",
@@ -90,8 +107,11 @@ def main() -> None:
         books_present: dict[str, set[int]] = {}
         for r in verses:
             books_present.setdefault(r["book"], set()).add(r["chapter"])
+        scope = TRANSLATION_SCOPE.get(translation)
         undocumented = []
         for osis, b in canon.books.items():
+            if scope and b["testament"] != scope:
+                continue
             present = books_present.get(osis, set())
             missing = set(range(1, b["chapters"] + 1)) - present
             documented = set(known.get(osis, {}).get("missing_chapters", []))
@@ -109,14 +129,20 @@ def main() -> None:
                   (hit["text"][:70] + "…") if hit and not ok else "")
 
     print("edges")
-    edge_id = re.compile(r"^(cf|[a-z0-9]+):[A-Za-z0-9]+\.\d+:\d+$")
     for path in sorted(NORMALIZED_DIR.glob("*.edges.jsonl")):
         n, bad = 0, 0
         with path.open() as fh:
             for line in fh:
                 rec = json.loads(line)
                 n += 1
-                if not (edge_id.match(rec["src"]) and edge_id.match(rec["dst"])):
+                etype = rec.get("type")
+                if etype in ANCHOR_ANCHOR:
+                    ok = bool(ANCHOR_ID.match(rec["src"]) and ANCHOR_ID.match(rec["dst"]))
+                elif etype in FRAG_ANCHOR:
+                    ok = bool(FRAG_ID.match(rec["src"]) and ANCHOR_ID.match(rec["dst"]))
+                else:
+                    ok = False  # unknown edge type vocabulary
+                if not ok:
                     bad += 1
                 prov = rec.get("provenance", {})
                 if not all(k in prov for k in ("source", "method", "confidence")):

@@ -32,19 +32,21 @@ DUPLICATE_KEYS = {"Song2"}
 KNOWN_GAPS = {
     "Esth": {
         "missing_chapters": [11, 12, 13, 14, 15, 16],
-        "note": "Deuterocanonical additions absent upstream (book ends at ch. 10).",
+        "note": "Deuterocanonical additions absent upstream (book ends at ch. 10). "
+                "Filled by douay_rheims_patch from sacred-texts DRB (Challoner).",
     },
     "Mal": {
         "missing_chapters": [4],
         "note": "Ch. 4 (6 verses) absent upstream; ch. 3 ends at v18 (Vulgate "
-                "numbering, not a Hebrew 3:19-24 merge).",
-    },
-    "Ps": {
-        "missing_verses": {"115": list(range(1, 10)), "147": list(range(1, 12))},
-        "note": "Leading verses dropped upstream; psalm number glued onto first "
-                "surviving verse (115:10, 147:12). Adapter strips the prefix.",
+                "numbering, not a Hebrew 3:19-24 merge). Filled by douay_rheims_patch.",
     },
 }
+
+# Franken-numbering artifact: the source splits Psalms per Vulgate but numbers
+# verses within these two psalms per MT. Renumbered to Challoner, verified:
+# DR Ps 115 ("Credidi") = MT 116:10-19 → vv 1-10; DR Ps 147 ("Lauda Jerusalem")
+# = MT 147:12-20 → vv 1-9. Format: chapter -> (first_verse_upstream, shift).
+PSALM_RENUMBER = {"115": (10, -9), "147": (12, -11)}
 
 NAME_TO_OSIS = {
     "genesis": "Gen", "exodus": "Exod", "leviticus": "Lev", "numbers": "Num",
@@ -105,7 +107,13 @@ def main() -> None:
                 if stripped != text:
                     prefixes_stripped += 1
                     text = stripped
-                verses.append(VerseRecord(TRANSLATION, osis, int(ch), int(v), text))
+                v_out = int(v)
+                if osis == "Ps" and ch in PSALM_RENUMBER:
+                    start, shift = PSALM_RENUMBER[ch]
+                    if v_out < start:
+                        raise SystemExit(f"unexpected verse below renumber start: Ps {ch}:{v}")
+                    v_out += shift
+                verses.append(VerseRecord(TRANSLATION, osis, int(ch), v_out, text))
 
     out = NORMALIZED_DIR / f"{TRANSLATION}.verses.jsonl"
     n = write_jsonl(verses, out)
@@ -114,6 +122,7 @@ def main() -> None:
         "verses_written": n, "books": len(books),
         "chapter_count_mismatches": chapter_mismatches,
         "glued_prefixes_stripped": prefixes_stripped,
+        "psalm_renumber_applied": PSALM_RENUMBER,
         "known_gaps": KNOWN_GAPS,
     }
     (NORMALIZED_DIR / f"{TRANSLATION}.report.json").write_text(json.dumps(report, indent=2))

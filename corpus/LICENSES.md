@@ -7,6 +7,8 @@ files; nothing redistributed).
 | Source | License | Verdict |
 |---|---|---|
 | Douay-Rheims (Challoner rev.) | Public domain | SHIP |
+| drbo.org (Challoner 1899, patch source) | PD text | SHIP; per-chapter provenance recorded in pipeline report |
+| Catena Aurea dataset (AlvaroBalbin/catena) | MIT (code); PD texts w/ attribution | SHIP with attribution |
 | Clementine Vulgate | Public domain | SHIP |
 | OpenBible.info cross-references | CC BY 4.0 (derived from PD Treasury of Scripture Knowledge) | SHIP with attribution |
 | Treasury of Scripture Knowledge | Public domain | SHIP |

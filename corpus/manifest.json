@@ -8,8 +8,8 @@
       "lang": "en", "license": "public domain text",
       "url": "https://raw.githubusercontent.com/yoarikso/douayrheimsbible/master/douayrheims-json/EntireBible-DOUAYRHEIMS.json",
       "adapter": "lectio_pipeline.adapters.douay_rheims",
-      "known_gaps": ["Esth ch. 11-16", "Mal ch. 4", "Ps 115:1-9", "Ps 147:1-11"],
-      "notes": "Patch gaps from a verified PD Challoner (sacred-texts DRB or Gutenberg #1581)."
+      "known_gaps": [],
+      "notes": "Complete: Esth 11-16 + Mal 4 patched from drbo.org (Challoner 1899, same edition); Ps 115/147 franken-numbering renumbered in-adapter. 35,804 verses."
     },
     {
       "id": "vulgate-clementina", "tier": 1, "status": "ingested",
@@ -36,10 +36,13 @@
       "notes": "Largely subsumed by openbible-xrefs; direct TSK ingest adds coverage (~500k refs)."
     },
     {
-      "id": "sblgnt", "tier": 1, "status": "candidate",
+      "id": "sblgnt", "tier": 1, "status": "ingested",
       "title": "SBL Greek New Testament",
-      "lang": "grc", "license": "free with attribution (verify current terms)",
-      "url": "https://www.sblgnt.com/download/"
+      "lang": "grc", "license": "SBLGNT EULA — free with attribution (attribution recorded in app)",
+      "url": "https://github.com/LogosBible/SBLGNT",
+      "adapter": "lectio_pipeline.adapters.sblgnt",
+      "known_gaps": [],
+      "notes": "7,927 verses, 27 books. Documented text-critical omissions (pericope adulterae etc.) recorded in pipeline report."
     },
     {
       "id": "lxx", "tier": 1, "status": "candidate",
@@ -48,11 +51,13 @@
       "candidates": ["CATSS (UPenn)", "OpenGreekAndLatin/First1KGreek", "Brooke-McLean scans (PD)"]
     },
     {
-      "id": "catena-aurea", "tier": 2, "status": "evaluate",
+      "id": "catena-aurea", "tier": 2, "status": "ingested",
       "title": "Catena Aurea (Aquinas; Newman/Oxford translation 1841-45)",
-      "lang": "en", "license": "public domain text; verify dataset packaging license",
+      "lang": "en", "license": "public domain text; dataset packaging MIT (AlvaroBalbin/catena)",
       "url": "https://github.com/AlvaroBalbin/catena",
-      "notes": "Verse-keyed patristic fragments = ready-made COMMENTS_ON edges (814 pericopes, ~12.7k fragments, 51 Fathers)."
+      "adapter": "lectio_pipeline.adapters.catena_aurea",
+      "known_gaps": [],
+      "notes": "12,692 father-attributed fragments, 110,304 edges (71,731 COMMENTS_ON + 38,573 WORK_QUOTES), 117 unresolved citations logged."
     },
     {
       "id": "ccel-anf", "tier": 2, "status": "candidate",

@@ -31,10 +31,22 @@ lexical links — each edge carrying explicit provenance and confidence.
 ## Quickstart
 
 ```bash
-# Ingest seed data (stdlib only, Python ≥3.11)
+# Ingest corpus (stdlib only, Python ≥3.11)
 cd pipeline
 python -m lectio_pipeline.adapters.openbible_xrefs
-python -m lectio_pipeline.validate
+python -m lectio_pipeline.adapters.vulgate
+python -m lectio_pipeline.adapters.douay_rheims
+python -m lectio_pipeline.adapters.douay_rheims_patch   # fills documented gaps (drbo.org)
+python -m lectio_pipeline.adapters.sblgnt
+python -m lectio_pipeline.adapters.catena_aurea
+python -m lectio_pipeline.validate                       # gate: all checks must pass
+
+# App snapshot for the P1 explorer
+python -m lectio_pipeline.export_snapshot
+
+# Optional: Kuzu graph DB (P2 query layer) — needs the project venv
+uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python kuzu
+.venv/bin/python -m lectio_pipeline.graph_load
 
 # Desktop app (P1)
 cd app && npm install && npm run tauri dev

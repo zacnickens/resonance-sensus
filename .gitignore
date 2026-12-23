@@ -1,5 +1,7 @@
 corpus/raw/
 corpus/normalized/
+graph/lectio.kuzu
+app/public/snapshot/
 __pycache__/
 *.pyc
 .venv/
