@@ -9,7 +9,7 @@ order (Esther=19, Malachi=44). Verse markup:
 Idempotent: replaces any existing records for patched chapters. Clears
 known_gaps in the report and records patch provenance per chapter.
 
-Run:  python -m lectio_pipeline.adapters.douay_rheims_patch
+Run:  python -m sensus_pipeline.adapters.douay_rheims_patch
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ GAP_CHAPTERS = {"Mal": [4], "Esth": [11, 12, 13, 14, 15, 16]}
 
 VERSE_RE = re.compile(r'<a class=vn[^>]*>&nbsp;(\d+)&nbsp;</a>(.*?)(?=<a class=vn|</p>)', re.S)
 TAG_RE = re.compile(r"<[^>]+>")
-UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) lectio-corpus-build"
+UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) sensus-corpus-build"
 
 
 def fetch(url: str) -> bytes:

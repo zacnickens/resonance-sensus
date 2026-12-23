@@ -1,4 +1,4 @@
-// Lectio P1 shell: Reader (parallel translations) + Context Graph Explorer
+// Resonance Sensus P1 shell: Reader (parallel translations) + Context Graph Explorer
 // over the static snapshot. P2 swaps loadSnapshot() for the sidecar API.
 import { useEffect, useMemo, useRef, useState } from "react";
 import cytoscape from "cytoscape";
@@ -387,7 +387,7 @@ export default function App() {
       {/* ── Horizontal selector bar ─────────────────────────────────── */}
       <header className="topbar">
         <h1 className="brand">
-          Lectio<span className="dot">.</span>
+          Resonance Sensus<span className="dot">.</span>
         </h1>
         <span className="meta">
           {snap ? `${snap.meta.counts.edges.toLocaleString()} edges · ${snap.meta.translations.join(" / ")}` : "loading…"}
@@ -409,7 +409,7 @@ export default function App() {
         </div>
       </header>
 
-      {error && <p className="error">{error} — run `python -m lectio_pipeline.export_snapshot` first.</p>}
+      {error && <p className="error">{error} — run `python -m sensus_pipeline.export_snapshot` first.</p>}
 
       {snap && (
         <div className="panels">

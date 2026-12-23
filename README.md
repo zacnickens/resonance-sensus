@@ -1,6 +1,9 @@
-# lectio
+# Resonance Sensus
 
-A local-first, AI-native Catholic Bible study application. Read Scripture in parallel
+A local-first, AI-native Catholic Bible study application (formerly Lectio, then Sensus).
+Repository: [github.com/zacnickens/resonance-sensus](https://github.com/zacnickens/resonance-sensus).
+
+Read Scripture in parallel
 traditions (Douay-Rheims, Clementine Vulgate, LXX, Greek NT) and explore every verse's
 context graph: quotations, allusions, prophecy/fulfillment, patristic commentary, and
 lexical links — each edge carrying explicit provenance and confidence.
@@ -33,23 +36,64 @@ lexical links — each edge carrying explicit provenance and confidence.
 ```bash
 # Ingest corpus (stdlib only, Python ≥3.11)
 cd pipeline
-python -m lectio_pipeline.adapters.openbible_xrefs
-python -m lectio_pipeline.adapters.vulgate
-python -m lectio_pipeline.adapters.douay_rheims
-python -m lectio_pipeline.adapters.douay_rheims_patch   # fills documented gaps (drbo.org)
-python -m lectio_pipeline.adapters.sblgnt
-python -m lectio_pipeline.adapters.catena_aurea
-python -m lectio_pipeline.validate                       # gate: all checks must pass
+python -m sensus_pipeline.adapters.openbible_xrefs
+python -m sensus_pipeline.adapters.vulgate
+python -m sensus_pipeline.adapters.douay_rheims
+python -m sensus_pipeline.adapters.douay_rheims_patch   # fills documented gaps (drbo.org)
+python -m sensus_pipeline.adapters.sblgnt
+python -m sensus_pipeline.adapters.catena_aurea
+python -m sensus_pipeline.validate                       # gate: all checks must pass
 
 # App snapshot for the P1 explorer
-python -m lectio_pipeline.export_snapshot
+python -m sensus_pipeline.export_snapshot
 
 # Optional: Kuzu graph DB (P2 query layer) — needs the project venv
 uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python kuzu
-.venv/bin/python -m lectio_pipeline.graph_load
+.venv/bin/python -m sensus_pipeline.graph_load
 
-# Desktop app (P1)
+# Desktop app (P1) — native window, macOS/Linux/Windows via Tauri
 cd app && npm install && npm run tauri dev
+
+# Native release bundle
+cd app && npm run tauri build
 ```
 
-Working name; rename freely.
+## Container (run anywhere)
+
+The same React UI + snapshot runs as a plain web app behind nginx:
+
+```bash
+# 1. Build and run (snapshot in app/public/snapshot is baked into the image)
+docker compose up -d --build        # → http://localhost:8080
+
+# 2. (optional) Rebuild the snapshot inside a container first
+docker compose --profile corpus run --rm pipeline
+docker compose up -d --build
+
+# 3. (optional) Local Ollama service for the P2 AI layer
+docker compose --profile ai up -d   # → http://localhost:11434
+```
+
+Without compose:
+
+```bash
+docker build -t resonance-sensus .
+docker run --rm -p 8080:80 resonance-sensus
+```
+
+To serve a snapshot generated after the image was built, mount it over the
+baked one:
+
+```bash
+docker run --rm -p 8080:80 \
+  -v "$PWD/app/public/snapshot:/usr/share/nginx/html/snapshot:ro" resonance-sensus
+```
+
+Notes:
+- Snapshot payloads are gzip-compressed on the wire by nginx; the image is
+  roughly 150 MB (the snapshot dominates).
+- The desktop app (Tauri) is the native alternative and does not run inside
+  the container.
+- Multi-arch: the Dockerfile uses `node:22-alpine` and `nginx:1.27-alpine`,
+  both available for linux/amd64 and linux/arm64 (`docker buildx build
+  --platform linux/amd64,linux/arm64`).

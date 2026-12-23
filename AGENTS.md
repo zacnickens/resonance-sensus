@@ -1,4 +1,4 @@
-# lectio — project contract
+# Resonance Sensus — project contract
 
 Operative contract for all work in this repository. Inherits the global engineering
 doctrine; narrows it where stated.

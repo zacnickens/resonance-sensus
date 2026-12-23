@@ -7,7 +7,7 @@ Checks (exit non-zero on any failure):
   3. Every edge file: endpoints are well-formed canon-frame or verse ids.
   4. Spot checks: known text at known addresses in ingested translations.
 
-Run:  python -m lectio_pipeline.validate
+Run:  python -m sensus_pipeline.validate
 """
 from __future__ import annotations
 

@@ -1,7 +1,7 @@
-"""Load the normalized corpus into Kuzu → graph/lectio.kuzu.
+"""Load the normalized corpus into Kuzu → graph/sensus.kuzu.
 
 Uses kuzu COPY for bulk load (fast at 700k edges) via projected temp files.
-Requires the project venv:  .venv/bin/python -m lectio_pipeline.graph_load
+Requires the project venv:  .venv/bin/python -m sensus_pipeline.graph_load
 The stdlib snapshot exporter remains the P1 app data path; Kuzu serves the
 P2 sidecar query layer.
 """
@@ -13,7 +13,7 @@ import sys
 
 from .models import NORMALIZED_DIR, ROOT
 
-DB = ROOT / "graph" / "lectio.kuzu"
+DB = ROOT / "graph" / "sensus.kuzu"
 SCHEMA = ROOT / "graph" / "schema.cypher"
 TMP = NORMALIZED_DIR / "_load"
 

@@ -6,7 +6,7 @@ P2 replaces bulk files with a live query layer (Kuzu) behind a typed sidecar API
 Outputs: anchors.jsonl, verses.jsonl (merged, id + anchor_id), edges.jsonl
 (all types, provenance intact), works.jsonl, fragments.jsonl, meta.json.
 
-Run:  python -m lectio_pipeline.export_snapshot
+Run:  python -m sensus_pipeline.export_snapshot
 """
 from __future__ import annotations
 

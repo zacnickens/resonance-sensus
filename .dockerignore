@@ -1,0 +1,12 @@
+# Never ship host artifacts into the build context
+.git
+.venv
+app/node_modules
+app/dist
+app/src-tauri/target
+app/src-tauri/gen
+pipeline/**/__pycache__
+corpus/raw
+corpus/normalized
+graph/*.kuzu
+.DS_Store

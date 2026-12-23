@@ -9,7 +9,7 @@ Rejected alternative: xxruyle/Bible-DouayRheims — 17 books missing chapters
 (Ruth 2/4, Ezekiel 44/48, Sirach 48/51, ...). Caught by canon chapter-count
 checks; do not regress to it.
 
-Run:  python -m lectio_pipeline.adapters.douay_rheims
+Run:  python -m sensus_pipeline.adapters.douay_rheims
 """
 from __future__ import annotations
 

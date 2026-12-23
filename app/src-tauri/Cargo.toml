@@ -1,8 +1,8 @@
 [package]
-name = "lectio"
+name = "resonance-sensus"
 version = "0.1.0"
 edition = "2021"
-description = "Local-first Catholic Bible study with a provenance-typed context graph"
+description = "Resonance Sensus: local-first Catholic Bible study with a provenance-typed context graph"
 license = "MIT"
 
 [build-dependencies]

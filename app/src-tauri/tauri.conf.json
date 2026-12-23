@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Lectio",
+  "productName": "Resonance Sensus",
   "version": "0.1.0",
-  "identifier": "com.lectio.app",
+  "identifier": "com.resonancesensus.app",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -11,7 +11,7 @@
   },
   "app": {
     "windows": [
-      { "title": "Lectio", "width": 1440, "height": 900 }
+      { "title": "Resonance Sensus", "width": 1440, "height": 900 }
     ],
     "security": { "csp": null }
   },

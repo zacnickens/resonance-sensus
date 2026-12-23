@@ -5,7 +5,7 @@ Format: one verse per line, "chapter:verse text". 73 files, Vulgate abbreviation
 Text: public domain (Clementine edition, 1592). Vulgate enumeration — matches the
 canon frame directly (Psalms, Esther additions, Daniel 13-14).
 
-Run:  python -m lectio_pipeline.adapters.vulgate
+Run:  python -m sensus_pipeline.adapters.vulgate
 """
 from __future__ import annotations
 

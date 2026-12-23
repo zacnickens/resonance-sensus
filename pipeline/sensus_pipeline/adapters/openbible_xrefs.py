@@ -6,7 +6,7 @@ Format (cross_references.txt, TSV):  From Verse <TAB> To Verse <TAB> # Votes
 Refs are OSIS dot form (Gen.1.1), Protestant/MT enumeration — Psalms rows pass
 through the versification layer; unmapped rows are counted, never dropped silently.
 
-Run:  python -m lectio_pipeline.adapters.openbible_xrefs
+Run:  python -m sensus_pipeline.adapters.openbible_xrefs
 """
 from __future__ import annotations
 

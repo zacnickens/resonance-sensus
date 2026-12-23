@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ..models import RAW_DIR
 
-UA = "lectio-pipeline/0.1 (local corpus build; manifest-driven)"
+UA = "sensus-pipeline/0.1 (local corpus build; manifest-driven)"
 
 
 def fetch(url: str, source_id: str, suffix: str | None = None) -> tuple[Path, str]:

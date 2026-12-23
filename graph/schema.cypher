@@ -1,4 +1,4 @@
-// lectio graph schema — Kuzu (embedded Cypher), v1
+// sensus graph schema — Kuzu (embedded Cypher), v1
 // Invariant: every edge carries provenance {source, method, confidence, evidence}
 // where method ∈ {curated, computed, inferred}. No edge without provenance.
 

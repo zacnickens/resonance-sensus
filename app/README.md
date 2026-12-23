@@ -1,4 +1,4 @@
-# lectio app (Tauri 2 + React)
+# Resonance Sensus app (Tauri 2 + React)
 
 ## First run
 

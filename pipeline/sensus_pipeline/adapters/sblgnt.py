@@ -5,7 +5,7 @@ Format: one header line (ΚΑΤΑ ΜΑΘΘΑΙΟΝ), then "Matt 1:1<TAB>text" li
 License: SBLGNT EULA — free use with attribution; record attribution in app.
 Text kept raw, including any bracket sigla (⟦⟧/[ ]) — rendering concern.
 
-Run:  python -m lectio_pipeline.adapters.sblgnt
+Run:  python -m sensus_pipeline.adapters.sblgnt
 """
 from __future__ import annotations
 

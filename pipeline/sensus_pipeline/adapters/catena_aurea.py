@@ -10,7 +10,7 @@ Upstream records are pericopes with father-attributed `segments`, structured
 Provenance: method=curated; confidence 1.0 for verse keys, 0.9 for
 auto-resolved citation strings. Unresolved citations are counted, never dropped.
 
-Run:  python -m lectio_pipeline.adapters.catena_aurea
+Run:  python -m sensus_pipeline.adapters.catena_aurea
 """
 from __future__ import annotations
 
