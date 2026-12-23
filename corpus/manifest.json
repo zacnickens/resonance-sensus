@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "policy": "Only public-domain or permissively licensed texts ship with the app. Copyrighted texts (NABRE, RSV-CE, CCC, Vermes DSS) enter via personal import only. See corpus/LICENSES.md. Deterministic builds: every ingested source records URL + SHA-256 in its report.",
+  "sources": [
+    {
+      "id": "douay-rheims", "tier": 1, "status": "ingested",
+      "title": "Douay-Rheims, Challoner revision (1899 American ed.)",
+      "lang": "en", "license": "public domain text",
+      "url": "https://raw.githubusercontent.com/yoarikso/douayrheimsbible/master/douayrheims-json/EntireBible-DOUAYRHEIMS.json",
+      "adapter": "lectio_pipeline.adapters.douay_rheims",
+      "known_gaps": ["Esth ch. 11-16", "Mal ch. 4", "Ps 115:1-9", "Ps 147:1-11"],
+      "notes": "Patch gaps from a verified PD Challoner (sacred-texts DRB or Gutenberg #1581)."
+    },
+    {
+      "id": "vulgate-clementina", "tier": 1, "status": "ingested",
+      "title": "Clementine Vulgate (1592)",
+      "lang": "la", "license": "public domain",
+      "url_base": "https://raw.githubusercontent.com/BibleGet-I-O/Clementine-Vulgate/master/src/utf8",
+      "adapter": "lectio_pipeline.adapters.vulgate",
+      "known_gaps": [],
+      "notes": "Vulgate enumeration; matches the canon frame directly. 35,809 verses."
+    },
+    {
+      "id": "openbible-xrefs", "tier": 1, "status": "ingested",
+      "title": "OpenBible.info cross-references (TSK-derived)",
+      "lang": null, "license": "CC BY 4.0 (derived from public-domain Treasury of Scripture Knowledge)",
+      "url": "https://a.openbible.info/data/cross-references.zip",
+      "adapter": "lectio_pipeline.adapters.openbible_xrefs",
+      "known_gaps": [],
+      "notes": "581,615 CROSS_REFERENCES edges incl. range expansion. MT enumeration: Psalms rows pending versification-layer correction. Protestant canon only."
+    },
+    {
+      "id": "tsk", "tier": 1, "status": "pending",
+      "title": "Treasury of Scripture Knowledge",
+      "license": "public domain",
+      "notes": "Largely subsumed by openbible-xrefs; direct TSK ingest adds coverage (~500k refs)."
+    },
+    {
+      "id": "sblgnt", "tier": 1, "status": "candidate",
+      "title": "SBL Greek New Testament",
+      "lang": "grc", "license": "free with attribution (verify current terms)",
+      "url": "https://www.sblgnt.com/download/"
+    },
+    {
+      "id": "lxx", "tier": 1, "status": "candidate",
+      "title": "Septuagint (Greek OT incl. deuterocanon)",
+      "lang": "grc", "license": "verify per dataset",
+      "candidates": ["CATSS (UPenn)", "OpenGreekAndLatin/First1KGreek", "Brooke-McLean scans (PD)"]
+    },
+    {
+      "id": "catena-aurea", "tier": 2, "status": "evaluate",
+      "title": "Catena Aurea (Aquinas; Newman/Oxford translation 1841-45)",
+      "lang": "en", "license": "public domain text; verify dataset packaging license",
+      "url": "https://github.com/AlvaroBalbin/catena",
+      "notes": "Verse-keyed patristic fragments = ready-made COMMENTS_ON edges (814 pericopes, ~12.7k fragments, 51 Fathers)."
+    },
+    {
+      "id": "ccel-anf", "tier": 2, "status": "candidate",
+      "title": "Ante-Nicene Fathers (10 vols, CCEL ThML)",
+      "lang": "en", "license": "PD translations; verify CCEL redistribution terms"
+    },
+    {
+      "id": "ccel-npnf1", "tier": 2, "status": "candidate",
+      "title": "Nicene & Post-Nicene Fathers, Series I (14 vols, CCEL)",
+      "lang": "en", "license": "PD translations; verify CCEL terms"
+    },
+    {
+      "id": "ccel-npnf2", "tier": 2, "status": "candidate",
+      "title": "Nicene & Post-Nicene Fathers, Series II (14 vols, CCEL; incl. conciliar canons)",
+      "lang": "en", "license": "PD translations; verify CCEL terms"
+    },
+    {
+      "id": "summa-benziger", "tier": 2, "status": "candidate",
+      "title": "Summa Theologiae (Benziger, 1947)",
+      "lang": "en", "license": "public domain",
+      "notes": "CCEL ThML available; article-level scripture citations become WORK_QUOTES edges."
+    },
+    {
+      "id": "charles-pseudepigrapha", "tier": 3, "status": "candidate",
+      "title": "Charles, Apocrypha & Pseudepigrapha of the OT (1913)",
+      "lang": "en", "license": "public domain",
+      "notes": "Jubilees, Testaments of the XII, Psalms of Solomon, etc."
+    },
+    {
+      "id": "charles-enoch-1917", "tier": 3, "status": "candidate",
+      "title": "1 Enoch (R.H. Charles translation, 1917)",
+      "lang": "en", "license": "public domain",
+      "notes": "Jude 1:14-15 quotes 1 En 1:9 — flagship FULFILLS/QUOTES edge for the explorer."
+    },
+    {
+      "id": "apostolic-fathers-lightfoot", "tier": 3, "status": "candidate",
+      "title": "Apostolic Fathers (Lightfoot/Harmer)",
+      "lang": "en", "license": "public domain"
+    },
+    {
+      "id": "biblindex", "tier": 3, "status": "manual",
+      "title": "Biblindex (Biblia Patristica successor, 270k+ patristic citation entries)",
+      "license": "free after registration; redistribution terms unverified",
+      "url": "https://biblindex.org/",
+      "notes": "If redistribution is refused: link-out only, no bulk ship."
+    },
+    {
+      "id": "dss-sqe", "tier": 3, "status": "evaluate",
+      "title": "Dead Sea Scrolls transcriptions (Scripta Qumranica Electronica / Leon Levy DLL)",
+      "license": "research/open, varies; English translations (Vermes et al.) copyrighted — personal-import only"
+    },
+    {
+      "id": "migne-pg-pl", "tier": 4, "status": "deferred",
+      "title": "Migne, Patrologia Graeca / Latina (scans)",
+      "lang": "la", "license": "public domain texts; OCR quality varies",
+      "notes": "Requires per-source OCR quality scoring before ingest."
+    }
+  ]
+}

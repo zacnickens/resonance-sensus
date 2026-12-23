@@ -1,0 +1,9 @@
+corpus/raw/
+corpus/normalized/
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+dist/
+app/src-tauri/target/
+.DS_Store
