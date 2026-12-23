@@ -13,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CANON_PATH = ROOT / "canon" / "books.json"
+VERSIFICATION_DIR = ROOT / "canon" / "versification"
 RAW_DIR = ROOT / "corpus" / "raw"
 NORMALIZED_DIR = ROOT / "corpus" / "normalized"
 
@@ -96,6 +97,38 @@ class Canon:
 
     def has_book(self, osis: str) -> bool:
         return osis in self.books
+
+
+class Versification:
+    """MT → canon-frame mapping (Psalm-level). See canon/versification/README.md.
+
+    Segments are evaluated in file order; rows with mt_verses match only inside
+    that verse span. Identity books pass through untouched.
+    """
+
+    def __init__(self, path: Path | None = None) -> None:
+        cfg = json.loads((path or VERSIFICATION_DIR / "mt_vulg_psalms.json").read_text())
+        self.books: dict[str, list[dict]] = {cfg["book"]: cfg["segments"]}
+
+    def mt_to_canon(self, ref: AnchorRef) -> tuple[AnchorRef, str]:
+        """Returns (mapped_ref, evidence) with evidence "" (identity book),
+        "v11n:mt" (mapped), or "v11n:unmapped" (divergent book, no segment)."""
+        segments = self.books.get(ref.book)
+        if segments is None:
+            return ref, ""
+        for seg in segments:
+            if "mt_range" in seg:
+                lo, hi = seg["mt_range"]
+                if lo <= ref.chapter <= hi:
+                    return AnchorRef(ref.book, ref.chapter + seg.get("canon_delta", 0),
+                                     ref.verse + seg.get("v_offset", 0)), "v11n:mt"
+            elif seg.get("mt") == ref.chapter:
+                span = seg.get("mt_verses")
+                if span and not (span[0] <= ref.verse <= span[1]):
+                    continue
+                ch = seg.get("canon", ref.chapter + seg.get("canon_delta", 0))
+                return AnchorRef(ref.book, ch, ref.verse + seg.get("v_offset", 0)), "v11n:mt"
+        return ref, "v11n:unmapped"
 
 
 def write_jsonl(records, path: Path) -> int:

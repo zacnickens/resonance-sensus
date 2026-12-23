@@ -15,7 +15,8 @@ import json
 import math
 import zipfile
 
-from ..models import AnchorRef, Canon, EdgeRecord, Provenance, NORMALIZED_DIR, write_jsonl
+from ..models import (AnchorRef, Canon, EdgeRecord, Provenance, Versification,
+                      NORMALIZED_DIR, write_jsonl)
 from .base import fetch
 
 URL = "https://a.openbible.info/data/cross-references.zip"
@@ -57,6 +58,17 @@ def parse_endpoint(canon: Canon, field: str) -> tuple[list[AnchorRef], str] | No
     return ([start], f" range_end={end.id}")
 
 
+def apply_v11n(v11n: Versification, anchors: list[AnchorRef]) -> tuple[list[AnchorRef], int]:
+    """Map MT-enumerated anchors into the canon frame. Returns (anchors, mapped_count)."""
+    out, mapped = [], 0
+    for a in anchors:
+        m, mark = v11n.mt_to_canon(a)
+        if mark == "v11n:mt":
+            mapped += 1
+        out.append(m)
+    return out, mapped
+
+
 def vote_confidence(votes: int) -> float:
     """Crowd votes → confidence. Negative votes signal contested links (kept, low
     confidence — the explorer filters on this). Tuning knob, documented in ADR."""
@@ -67,9 +79,11 @@ def vote_confidence(votes: int) -> float:
 
 def main() -> None:
     canon = Canon()
+    v11n = Versification()
     archive, digest = fetch(URL, SOURCE_ID)
     edges: list[EdgeRecord] = []
     unmapped: list[str] = []
+    v11n_mapped_rows = 0
 
     with zipfile.ZipFile(archive) as zf:
         name = next(n for n in zf.namelist() if n.endswith(".txt"))
@@ -97,6 +111,14 @@ def main() -> None:
             ev_s += " both_ranges_linked_at_start"
         if len(anchors_s) > 1 or len(anchors_d) > 1:
             ranges_expanded += 1
+        anchors_s, ms = apply_v11n(v11n, anchors_s)
+        anchors_d, md = apply_v11n(v11n, anchors_d)
+        if ms or md:
+            v11n_mapped_rows += 1
+            if ms:
+                ev_s = (ev_s + " v11n:mt").strip()
+            if md:
+                ev_d = (ev_d + " v11n:mt").strip()
         for a in anchors_s:
             for b in anchors_d:
                 edges.append(EdgeRecord(
@@ -112,7 +134,10 @@ def main() -> None:
     report = {
         "source": SOURCE_ID, "url": URL, "sha256": digest,
         "edges_written": n, "unmapped_rows": len(unmapped),
-        "note": "MT enumeration; Psalms divergence handled by versification layer (pending P0).",
+        "v11n_mapped_rows": v11n_mapped_rows,
+        "note": "MT enumeration mapped to canon frame via versification layer "
+                "(mt_vulg_psalms.json; Joel verified identical). Verse-level psalm "
+                "title offsets not modeled — mapped edges carry v11n:mt evidence.",
     }
     (NORMALIZED_DIR / f"{SOURCE_ID}.report.json").write_text(json.dumps(report, indent=2))
     if unmapped:

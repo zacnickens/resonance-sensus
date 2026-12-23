@@ -15,7 +15,7 @@ import json
 import re
 import sys
 
-from .models import Canon, NORMALIZED_DIR
+from .models import Canon, Versification, NORMALIZED_DIR, ROOT
 
 FAILURES: list[str] = []
 
@@ -67,6 +67,17 @@ def main() -> None:
     ot = sum(1 for b in canon.books.values() if b["testament"] == "OT")
     nt = sum(1 for b in canon.books.values() if b["testament"] == "NT")
     check("46 OT / 27 NT", (ot, nt) == (46, 27), f"{ot} OT, {nt} NT")
+
+    print("versification")
+    v11n = Versification()
+    bad_v11n = []
+    for mt, expected in json.loads((ROOT / "canon" / "versification" / "test_cases.json").read_text()):
+        ref = canon.parse_ref(mt)
+        mapped, _ = v11n.mt_to_canon(ref) if ref else (None, None)
+        got = f"{mapped.book}.{mapped.chapter}:{mapped.verse}" if mapped else None
+        if got != expected:
+            bad_v11n.append(f"{mt} -> {got} (want {expected})")
+    check("psalm mapping test cases", not bad_v11n, "; ".join(bad_v11n[:4]))
 
     print("normalized verses")
     for path in sorted(NORMALIZED_DIR.glob("*.verses.jsonl")):

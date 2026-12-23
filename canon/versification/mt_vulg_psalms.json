@@ -1,0 +1,19 @@
+{
+  "tradition": "mt",
+  "target": "canon-frame (Vulgate/Douay-Rheims enumeration)",
+  "book": "Ps",
+  "note": "Psalm-level mapping (classical LXX/Vulgate table). Segments are evaluated in file order; rows with mt_verses only match inside that verse span. Verse-level title offsets within a psalm are NOT modeled (second-order; mapped edges carry v11n:mt in evidence).",
+  "segments": [
+    {"mt_range": [1, 8]},
+    {"mt": 9},
+    {"mt": 10, "canon": 9, "v_offset": 21},
+    {"mt_range": [11, 114], "canon_delta": -1},
+    {"mt": 115, "canon": 113, "v_offset": 8},
+    {"mt": 116, "mt_verses": [1, 9], "canon": 114},
+    {"mt": 116, "mt_verses": [10, 19], "canon": 115, "v_offset": -9},
+    {"mt_range": [117, 146], "canon_delta": -1},
+    {"mt": 147, "mt_verses": [1, 11], "canon": 146},
+    {"mt": 147, "mt_verses": [12, 20], "canon": 147, "v_offset": -11},
+    {"mt_range": [148, 150]}
+  ]
+}
