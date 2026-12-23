@@ -2,8 +2,8 @@
 // over the static snapshot. P2 swaps loadSnapshot() for the sidecar API.
 import { useEffect, useMemo, useState } from "react";
 import CytoscapeComponent from "react-cytoscapejs";
-import type { ElementDefinition } from "cytoscape";
-import { loadSnapshot, type Anchor, type Edge, type Snapshot } from "./snapshot";
+import type { Core, ElementDefinition, EventObject } from "cytoscape";
+import { loadSnapshot, type Anchor, type Snapshot } from "./snapshot";
 
 const TRANSLATION_LABEL: Record<string, string> = {
   drb: "Douay-Rheims",
@@ -60,11 +60,6 @@ export default function App() {
     if (!snap) return [];
     return snap.anchors.filter((a) => a.book === book && a.chapter === chapter);
   }, [snap, book, chapter]);
-
-  const readerRows = useMemo(() => {
-    if (!snap) return [];
-    return chapterVerses.map((a) => ({ anchor: a, verses: snap.versesByAnchor.get(a.id) ?? [] }));
-  }, [snap, chapterVerses]);
 
   const selectedAnchor: Anchor | undefined = snap?.anchorsById.get(selected);
 
@@ -172,7 +167,7 @@ export default function App() {
               stylesheet={stylesheet as never}
               style={{ flex: 1, minHeight: 420, background: "#171a1f", borderRadius: 6 }}
               layout={{ name: "concentric", concentric: (n: { data: (k: string) => unknown }) => (n.data("kind") === "center" ? 3 : n.data("kind") === "fragment" ? 1 : 2), levelWidth: () => 3, animate: false } as never}
-              cy={(cy) => { cy.removeListener("tap"); cy.on("tap", "node", (evt) => { const id = String(evt.target.id()); if (id.startsWith("cf:")) setSelected(id); }); }}
+              cy={(cy: Core) => { cy.removeListener("tap"); cy.on("tap", "node", (evt: EventObject) => { const id = String(evt.target.id()); if (id.startsWith("cf:")) setSelected(id); }); }}
             />
             <p style={{ fontSize: "0.68rem", color: "#6d7580", margin: "0.4rem 0 0" }}>
               Click an anchor node to navigate. Edge style encodes provenance: solid = curated, dashed = computed/inferred; opacity scales with confidence.
