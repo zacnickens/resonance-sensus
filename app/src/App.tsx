@@ -116,8 +116,15 @@ export default function App() {
   const cyRef = useRef<Core | null>(null);
   const lastBibleRef = useRef<string>("cf:Matt.1:23");
 
+  const refresh = () => {
+    loadSnapshot()
+      .then((s) => { setSnap(s); setError(null); })
+      .catch((e) => setError(String(e)));
+  };
+
   useEffect(() => {
-    loadSnapshot().then(setSnap).catch((e) => setError(String(e)));
+    refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const chapters = useMemo(() => {
@@ -508,6 +515,9 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <button className="source-tab" onClick={refresh} title="Reload corpus snapshot from disk">
+          ↻ Reload
+        </button>
         <span className="meta">
           {snap ? `${snap.meta.counts.edges.toLocaleString()} edges · ${snap.meta.translations.join(" / ")}` : "loading…"}
         </span>
