@@ -21,5 +21,10 @@ npm run tauri dev        # requires Rust toolchain + Xcode CLT on macOS
   computed dashed, inferred dotted) and confidence (opacity/width).
 - **3D mesh (experimental):** toggle `3D` in the graph toolbar. Uses
   `3d-force-graph` + `three-spritetext`, lazy-loaded (three.js is only fetched
-  when 3D is first opened). Same nodes/edges/provenance as the 2D view;
-  drag to orbit, scroll to zoom, click a node or link to inspect it.
+  when 3D is first opened). Same nodes/edges/provenance as the 2D view.
+  Features: UnrealBloom glow, curved links with directional particle flow,
+  orbit auto-rotation (`Orbit` toggle), persistent sprite labels (`Labels`
+  toggle), `Re-layout` / `Fit` controls, hover tooltips, click-to-focus nodes
+  and click-to-inspect links. Performance tuning: warmupTicks/cooldownTicks +
+  d3AlphaDecay for fast settling, particles and label size adapt to graph size,
+  link resolution reduced on dense graphs.

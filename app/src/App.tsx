@@ -7,7 +7,7 @@ import fcose from "cytoscape-fcose";
 import CytoscapeComponent from "react-cytoscapejs";
 import type { Core, ElementDefinition, EventObject } from "cytoscape";
 import { fragmentGroup, loadSnapshot, type Edge, type Fragment, type Snapshot } from "./snapshot";
-import type { MeshLink, MeshNode } from "./Graph3D";
+import type { Graph3DHandle, MeshLink, MeshNode } from "./Graph3D";
 
 // three.js is heavy: only load the 3D mesh engine when the user switches to 3D.
 const Graph3D = lazy(() => import("./Graph3D"));
@@ -189,7 +189,10 @@ export default function App() {
   const [inspect, setInspect] = useState<Inspect | null>(null);
   const [tooltip, setTooltip] = useState<Tooltip | null>(null);
   const [view3d, setView3d] = useState(false);
+  const [show3dLabels, setShow3dLabels] = useState(true);
+  const [orbit3d, setOrbit3d] = useState(true);
   const [maxRelations, setMaxRelations] = useState(24);
+  const graph3dRef = useRef<Graph3DHandle | null>(null);
   const [paneMode, setPaneMode] = useState<"read" | "ask">("read");
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
@@ -512,7 +515,10 @@ export default function App() {
     cy.layout(layoutOptions(layoutName) as never).run();
   }, [graph, layoutName]);
 
-  const fitGraph = () => cyRef.current?.fit(undefined, 40);
+  const fitGraph = () => {
+    cyRef.current?.fit(undefined, 40);
+    graph3dRef.current?.zoomToFit();
+  };
   const zoomBy = (factor: number) => {
     const cy = cyRef.current;
     if (!cy) return;
@@ -520,8 +526,8 @@ export default function App() {
   };
   const resetLayout = () => {
     const cy = cyRef.current;
-    if (!cy) return;
-    cy.layout(layoutOptions(layoutName) as never).run();
+    if (cy) cy.layout(layoutOptions(layoutName) as never).run();
+    graph3dRef.current?.reheat();
   };
 
   // 3D mesh click handlers: same semantics as the 2D view.
@@ -957,7 +963,14 @@ export default function App() {
               <button className={`ctrl-btn${!view3d ? " active" : ""}`} onClick={() => setView3d(false)} title="2D graph view">2D</button>
               <button className={`ctrl-btn${view3d ? " active" : ""}`} onClick={() => setView3d(true)} title="3D topological mesh (experimental)">3D</button>
               <span className="toolbar-sep" />
-              {!view3d && (
+              {view3d ? (
+                <>
+                  <button className={`ctrl-btn${show3dLabels ? " active" : ""}`} onClick={() => setShow3dLabels((v) => !v)} title="Toggle node labels">Labels</button>
+                  <button className={`ctrl-btn${orbit3d ? " active" : ""}`} onClick={() => setOrbit3d((v) => !v)} title="Toggle slow auto-orbit">Orbit</button>
+                  <button className="ctrl-btn" onClick={resetLayout} title="Re-run 3D layout">Re-layout</button>
+                  <button className="ctrl-btn" onClick={fitGraph} title="Fit 3D graph to view">Fit</button>
+                </>
+              ) : (
                 <>
                   <button className="ctrl-btn" onClick={() => zoomBy(1.3)} title="Zoom in">+</button>
                   <button className="ctrl-btn" onClick={() => zoomBy(1 / 1.3)} title="Zoom out">−</button>
@@ -1007,10 +1020,13 @@ export default function App() {
                 <Suspense fallback={<div className="graph-box graph-loading">Loading 3D engine…</div>}>
                   <Graph3D
                     key={selected}
+                    ref={graph3dRef}
                     nodes={mesh.nodes}
                     links={mesh.links}
                     onNodeClick={on3dNodeClick}
                     onLinkClick={on3dLinkClick}
+                    showLabels={show3dLabels}
+                    autoOrbit={orbit3d}
                   />
                 </Suspense>
               ) : (

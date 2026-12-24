@@ -1,10 +1,18 @@
 // Experimental 3D topological mesh view of the context graph (three.js via
 // 3d-force-graph). Same ego-network data as the 2D Cytoscape view: nodes =
 // anchors/fragments, directed links = provenance-typed relations.
-import { useEffect, useRef } from "react";
+//
+// Performance choices:
+//  - lazy-loaded by App (three.js only fetched when 3D is opened)
+//  - warmupTicks + cooldownTicks + d3AlphaDecay: layout settles quickly
+//  - particles only for small graphs; sprite text shrinks on dense graphs
+//  - resize-aware, torn down cleanly (_destructor)
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import ForceGraph3D from "3d-force-graph";
 import type { ForceGraph3DInstance } from "3d-force-graph";
 import SpriteText from "three-spritetext";
+import * as THREE from "three";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 
 export type MeshNode = {
   id: string;
@@ -23,65 +31,126 @@ export type MeshLink = {
   method: string;
 };
 
+export type Graph3DHandle = {
+  zoomToFit: () => void;
+  reheat: () => void;
+};
+
 type Props = {
   nodes: MeshNode[];
   links: MeshLink[];
   onNodeClick: (id: string) => void;
   onLinkClick: (id: string) => void;
+  showLabels: boolean;
+  autoOrbit: boolean;
 };
 
 const escapeHtml = (s: string): string =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] ?? c));
 
-export default function Graph3D({ nodes, links, onNodeClick, onLinkClick }: Props) {
+const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
+  { nodes, links, onNodeClick, onLinkClick, showLabels, autoOrbit },
+  ref
+) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const fgRef = useRef<ForceGraph3DInstance<MeshNode, MeshLink> | null>(null);
   const nodeClickRef = useRef(onNodeClick);
   nodeClickRef.current = onNodeClick;
   const linkClickRef = useRef(onLinkClick);
   linkClickRef.current = onLinkClick;
+  const showLabelsRef = useRef(showLabels);
+  showLabelsRef.current = showLabels;
+  const autoOrbitRef = useRef(autoOrbit);
+  autoOrbitRef.current = autoOrbit;
+  const labelSizeRef = useRef({ center: 9, other: 6.5 });
+  const particlesRef = useRef(2);
+
+  useImperativeHandle(ref, () => ({
+    zoomToFit: () => fgRef.current?.zoomToFit(400, 20),
+    reheat: () => fgRef.current?.d3ReheatSimulation(),
+  }));
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const fg = new ForceGraph3D(el) as unknown as ForceGraph3DInstance<MeshNode, MeshLink>;
+
+    const fg = new ForceGraph3D(el, {
+      controlType: "orbit",
+      rendererConfig: { antialias: true, powerPreference: "high-performance" },
+    }) as unknown as ForceGraph3DInstance<MeshNode, MeshLink>;
+
     fg
-      .backgroundColor("#171a1f")
+      .backgroundColor("#0e1116")
       .showNavInfo(false)
       .width(el.clientWidth)
       .height(el.clientHeight || 420)
       .nodeRelSize(5)
-      .nodeVal((n) => (n.kind === "center" ? 4 : n.kind === "fragment" ? 0.8 : 1.1))
-      .nodeColor((n) => (n.kind === "center" ? "#e8c977" : n.kind === "fragment" ? "#a3702c" : "#3d74c9"))
+      .nodeVal((n) => (n.kind === "center" ? 5 : n.kind === "fragment" ? 0.9 : 1.6))
+      .nodeColor((n) => (n.kind === "center" ? "#ffd76a" : n.kind === "fragment" ? "#e0a043" : "#4f8cff"))
       .nodeOpacity(0.95)
+      .nodeResolution(12)
       .nodeLabel((n) =>
-        `<div style="color:#e8c977;background:#101216;padding:2px 6px;border-radius:4px;font-size:11px">${escapeHtml(n.label)}</div>`)
+        `<div style="color:#ffd76a;background:#0e1116;padding:2px 6px;border-radius:4px;font-size:11px">${escapeHtml(n.label)}</div>`)
       // persistent label plates added on top of the default spheres
       .nodeThreeObjectExtend(true)
       .nodeThreeObject((n: MeshNode) => {
+        if (!showLabelsRef.current) return new THREE.Object3D();
         const sprite = new SpriteText(n.label);
-        sprite.color = n.kind === "center" ? "#e8c977" : "#cfd6e0";
-        sprite.textHeight = n.kind === "center" ? 9 : 6.5;
+        sprite.color = n.kind === "center" ? "#ffd76a" : "#cfd6e0";
+        sprite.textHeight = n.kind === "center" ? labelSizeRef.current.center : labelSizeRef.current.other;
         sprite.fontWeight = n.kind === "center" ? "700" : "400";
         sprite.padding = 0.5;
-        sprite.backgroundColor = "rgba(16,18,22,0.75)";
+        sprite.backgroundColor = "rgba(14,17,22,0.8)";
         sprite.borderRadius = 2;
         return sprite;
       })
       .linkColor((l) => l.color)
-      .linkOpacity(0.6)
-      .linkWidth((l) => Math.max(0.4, l.width * 0.5))
-      .linkDirectionalArrowLength(3)
+      .linkOpacity(0.55)
+      .linkWidth((l) => Math.max(0.4, l.width * 0.55))
+      .linkCurvature(0.12)
+      .linkResolution(6)
+      .linkDirectionalArrowLength(3.5)
       .linkDirectionalArrowRelPos(1)
+      .linkDirectionalArrowResolution(6)
+      .linkDirectionalParticles((l) => {
+        if (particlesRef.current === 0) return 0;
+        return l.method === "curated" ? 2 : 1;
+      })
+      .linkDirectionalParticleWidth(1.3)
+      .linkDirectionalParticleSpeed(0.006)
+      .linkDirectionalParticleColor((l) => l.color)
       .linkLabel((l) => `${l.type} · ${l.method}`)
+      .warmupTicks(30)
+      .cooldownTicks(140)
+      .d3AlphaDecay(0.02)
+      .d3VelocityDecay(0.35)
       .onNodeClick((n) => nodeClickRef.current(n.id))
       .onLinkClick((l) => linkClickRef.current(l.id))
-      .onEngineStop(() => fg.zoomToFit(400, 60));
+      .onEngineStop(() => fg.zoomToFit(400, 20));
+
+    // HDR glow on the bright node/link colors.
+    try {
+      fg.postProcessingComposer().addPass(
+        new UnrealBloomPass(new THREE.Vector2(el.clientWidth, el.clientHeight), 0.55, 0.5, 0.18)
+      );
+    } catch (err) {
+      console.warn("bloom pass unavailable:", err);
+    }
 
     const charge = fg.d3Force("charge") as unknown as { strength?: (v: number) => void } | null;
-    charge?.strength?.(-200);
+    charge?.strength?.(-300);
     const linkForce = fg.d3Force("link") as unknown as { distance?: (v: number) => void } | null;
-    linkForce?.distance?.(85);
+    linkForce?.distance?.(110);
+
+    const controls = fg.controls() as unknown as {
+      autoRotate?: boolean; autoRotateSpeed?: number; enableDamping?: boolean; dampingFactor?: number;
+    } | null;
+    if (controls) {
+      controls.autoRotate = autoOrbitRef.current;
+      controls.autoRotateSpeed = 0.6;
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+    }
 
     fgRef.current = fg;
 
@@ -97,17 +166,27 @@ export default function Graph3D({ nodes, links, onNodeClick, onLinkClick }: Prop
     };
   }, []);
 
+  // Feed data (also re-runs when the label toggle changes so sprites rebuild).
   useEffect(() => {
     const fg = fgRef.current;
     if (!fg) return;
+    labelSizeRef.current = links.length > 60 ? { center: 7, other: 5 } : { center: 9, other: 6.5 };
+    particlesRef.current = links.length > 60 ? 0 : 2;
     // Copy nodes/links: the force engine mutates them (x, y, z, __threeObj).
     fg.graphData({
       nodes: nodes.map((n) => ({ ...n })),
       links: links.map((l) => ({ ...l })),
     });
-    const timer = window.setTimeout(() => fg.zoomToFit(400, 60), 600);
+    const timer = window.setTimeout(() => fg.zoomToFit(400, 20), 600);
     return () => window.clearTimeout(timer);
-  }, [nodes, links]);
+  }, [nodes, links, showLabels]);
+
+  useEffect(() => {
+    const controls = fgRef.current?.controls() as unknown as { autoRotate?: boolean } | undefined;
+    if (controls) controls.autoRotate = autoOrbit;
+  }, [autoOrbit]);
 
   return <div ref={containerRef} className="graph-box" />;
-}
+});
+
+export default Graph3D;
