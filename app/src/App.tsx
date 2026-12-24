@@ -1,12 +1,16 @@
 // Resonance Sensus P1 shell: Reader (parallel translations + library works)
 // + Context Graph Explorer over the static snapshot.
 // P2 swaps loadSnapshot() for the sidecar API.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import cytoscape from "cytoscape";
 import fcose from "cytoscape-fcose";
 import CytoscapeComponent from "react-cytoscapejs";
 import type { Core, ElementDefinition, EventObject } from "cytoscape";
 import { fragmentGroup, loadSnapshot, type Edge, type Fragment, type Snapshot } from "./snapshot";
+import type { MeshLink, MeshNode } from "./Graph3D";
+
+// three.js is heavy: only load the 3D mesh engine when the user switches to 3D.
+const Graph3D = lazy(() => import("./Graph3D"));
 
 cytoscape.use(fcose);
 
@@ -39,7 +43,6 @@ const EDGE_TYPES = [
 const UNDIRECTED = new Set(["CROSS_REFERENCES", "PARALLEL", "ALLUDES_TO"]);
 
 const MAX_NODES = 60;
-const MAX_EDGES = 120;
 const MAX_EXPANDED = 6;
 
 type LayoutName = "fcose" | "concentric" | "breadthfirst" | "circle";
@@ -185,6 +188,8 @@ export default function App() {
   const [translation, setTranslation] = useState("drb");
   const [inspect, setInspect] = useState<Inspect | null>(null);
   const [tooltip, setTooltip] = useState<Tooltip | null>(null);
+  const [view3d, setView3d] = useState(false);
+  const [maxRelations, setMaxRelations] = useState(24);
   const [paneMode, setPaneMode] = useState<"read" | "ask">("read");
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
@@ -256,7 +261,7 @@ export default function App() {
 
     const label = (id: string): string => {
       const frag = snap.fragmentsById.get(id);
-      if (frag) return frag.father ? `${frag.father} ¶` : frag.label;
+      if (frag) return frag.father ? `${frag.father} ¶` : (frag.label.length > 38 ? frag.label.slice(0, 36) + "…" : frag.label);
       const anchor = snap.anchorsById.get(id);
       return anchor ? `${anchor.book} ${anchor.chapter}:${anchor.verse}` : id.slice(0, 18);
     };
@@ -292,7 +297,7 @@ export default function App() {
     const byId = new Map<string, EdgeDetail>();
     let i = 0;
     for (const { e, count } of byPair.values()) {
-      if (i >= MAX_EDGES) break;
+      if (i >= maxRelations) break;
       let complete = true;
       for (const nid of [e.src, e.dst]) {
         if (nodeIds.has(nid)) continue;
@@ -330,7 +335,26 @@ export default function App() {
       i += 1;
     }
     return { elements, byId, nNodes: nodeIds.size, nEdges: i };
-  }, [snap, selected, expanded, hiddenTypes, minConfidence]);
+  }, [snap, selected, expanded, hiddenTypes, minConfidence, maxRelations]);
+
+  // 3D mesh projection of the same elements (experimental 3D topological mesh view).
+  const mesh = useMemo(() => {
+    const nodes: MeshNode[] = [];
+    const links: MeshLink[] = [];
+    for (const el of graph.elements) {
+      const d = el.data as unknown as Record<string, unknown>;
+      if (d.source === undefined) {
+        nodes.push({ id: String(d.id), label: String(d.label), kind: (d.kind as MeshNode["kind"]) ?? "anchor" });
+      } else {
+        links.push({
+          id: String(d.id), source: String(d.source), target: String(d.target),
+          type: String(d.type), color: String(d.color),
+          opacity: Number(d.opacity), width: Number(d.width), method: String(d.method),
+        });
+      }
+    }
+    return { nodes, links };
+  }, [graph]);
 
   // Latest values for event handlers (Cytoscape handlers are bound once).
   const graphRef = useRef(graph);
@@ -498,6 +522,20 @@ export default function App() {
     const cy = cyRef.current;
     if (!cy) return;
     cy.layout(layoutOptions(layoutName) as never).run();
+  };
+
+  // 3D mesh click handlers: same semantics as the 2D view.
+  const on3dNodeClick = (id: string) => {
+    if (id.startsWith("cf:")) {
+      navigate(id);
+      return;
+    }
+    const frag = snapRef.current?.fragmentsById.get(id);
+    if (frag) setInspect({ kind: "fragment", fragment: frag });
+  };
+  const on3dLinkClick = (eid: string) => {
+    const d = graphRef.current.byId.get(eid);
+    if (d) setInspect({ kind: "edge", detail: d });
   };
 
   const toggleType = (type: string) => {
@@ -916,17 +954,24 @@ export default function App() {
             <div className="graph-toolbar">
               <button className="ctrl-btn" onClick={goBack} disabled={!history.length} title="Back to previous verse">← Back</button>
               <span className="toolbar-sep" />
-              <button className="ctrl-btn" onClick={() => zoomBy(1.3)} title="Zoom in">+</button>
-              <button className="ctrl-btn" onClick={() => zoomBy(1 / 1.3)} title="Zoom out">−</button>
-              <button className="ctrl-btn" onClick={fitGraph} title="Fit graph to view">Fit</button>
-              <button className="ctrl-btn" onClick={resetLayout} title="Re-run layout">Reset</button>
+              <button className={`ctrl-btn${!view3d ? " active" : ""}`} onClick={() => setView3d(false)} title="2D graph view">2D</button>
+              <button className={`ctrl-btn${view3d ? " active" : ""}`} onClick={() => setView3d(true)} title="3D topological mesh (experimental)">3D</button>
               <span className="toolbar-sep" />
-              <select className="ctrl-select" value={layoutName} onChange={(e) => setLayoutName(e.target.value as LayoutName)} title="Layout">
-                <option value="fcose">Force</option>
-                <option value="concentric">Radial</option>
-                <option value="breadthfirst">Hierarchy</option>
-                <option value="circle">Circle</option>
-              </select>
+              {!view3d && (
+                <>
+                  <button className="ctrl-btn" onClick={() => zoomBy(1.3)} title="Zoom in">+</button>
+                  <button className="ctrl-btn" onClick={() => zoomBy(1 / 1.3)} title="Zoom out">−</button>
+                  <button className="ctrl-btn" onClick={fitGraph} title="Fit graph to view">Fit</button>
+                  <button className="ctrl-btn" onClick={resetLayout} title="Re-run layout">Reset</button>
+                  <span className="toolbar-sep" />
+                  <select className="ctrl-select" value={layoutName} onChange={(e) => setLayoutName(e.target.value as LayoutName)} title="Layout">
+                    <option value="fcose">Force</option>
+                    <option value="concentric">Radial</option>
+                    <option value="breadthfirst">Hierarchy</option>
+                    <option value="circle">Circle</option>
+                  </select>
+                </>
+              )}
             </div>
 
             <div className="graph-filters">
@@ -941,6 +986,15 @@ export default function App() {
                   {label}
                 </button>
               ))}
+              <label className="conf" title="Maximum relations shown (strongest first)">
+                max
+                <select className="ctrl-select" value={maxRelations} onChange={(e) => setMaxRelations(Number(e.target.value))}>
+                  <option value={12}>12</option>
+                  <option value={24}>24</option>
+                  <option value={48}>48</option>
+                  <option value={120}>120</option>
+                </select>
+              </label>
               <label className="conf" title="Hide relations below this confidence">
                 min confidence
                 <input type="range" min={0} max={1} step={0.05} value={minConfidence} onChange={(e) => setMinConfidence(Number(e.target.value))} />
@@ -949,17 +1003,29 @@ export default function App() {
             </div>
 
             <div className="graph-stage">
-              <CytoscapeComponent
-                elements={graph.elements}
-                stylesheet={STYLESHEET as never}
-                className="graph-box"
-                layout={layoutOptions(layoutName) as never}
-                cy={onCy}
-              />
+              {view3d ? (
+                <Suspense fallback={<div className="graph-box graph-loading">Loading 3D engine…</div>}>
+                  <Graph3D
+                    key={selected}
+                    nodes={mesh.nodes}
+                    links={mesh.links}
+                    onNodeClick={on3dNodeClick}
+                    onLinkClick={on3dLinkClick}
+                  />
+                </Suspense>
+              ) : (
+                <CytoscapeComponent
+                  elements={graph.elements}
+                  stylesheet={STYLESHEET as never}
+                  className="graph-box"
+                  layout={layoutOptions(layoutName) as never}
+                  cy={onCy}
+                />
+              )}
               {graph.nEdges === 0 && (
                 <div className="graph-empty">No relations mapped to this passage yet.</div>
               )}
-              {tooltip && (
+              {tooltip && !view3d && (
                 <div
                   className="graph-tooltip"
                   style={{
@@ -973,8 +1039,9 @@ export default function App() {
             </div>
 
             <div className="graph-hint">
-              ←/→ step through verses · click a verse to focus it · double-click a verse to expand its neighbors ·
-              click a line for provenance · solid = curated · dashed = computed · dotted = inferred
+              {view3d
+                ? "3D mesh: drag to orbit · scroll to zoom · click a node to focus it · click a link to inspect it"
+                : "←/→ step through verses · click a verse to focus it · double-click a verse to expand its neighbors · click a line for provenance · solid = curated · dashed = computed · dotted = inferred"}
             </div>
 
             {/* Inspection panel: provenance of a clicked relation, or a fragment's text */}

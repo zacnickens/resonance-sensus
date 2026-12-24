@@ -473,3 +473,5 @@ details.commentary p {
 .attribution {
   margin-top: 12px; font-size: 0.65rem; line-height: 1.5; color: var(--muted-2, #6d7580);
 }
+
+.graph-loading { display: flex; align-items: center; justify-content: center; color: var(--muted-2, #6d7580); font-size: 0.8rem; }

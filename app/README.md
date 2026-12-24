@@ -19,3 +19,7 @@ npm run tauri dev        # requires Rust toolchain + Xcode CLT on macOS
   constraint is enforced server-side.
 - **Explorer:** Cytoscape.js. Edge styling encodes provenance (curated solid,
   computed dashed, inferred dotted) and confidence (opacity/width).
+- **3D mesh (experimental):** toggle `3D` in the graph toolbar. Uses
+  `3d-force-graph` + `three-spritetext`, lazy-loaded (three.js is only fetched
+  when 3D is first opened). Same nodes/edges/provenance as the 2D view;
+  drag to orbit, scroll to zoom, click a node or link to inspect it.
