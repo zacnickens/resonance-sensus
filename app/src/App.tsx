@@ -1,7 +1,7 @@
 // Resonance Sensus P1 shell: Reader (parallel translations + library works)
 // + Context Graph Explorer over the static snapshot.
 // P2 swaps loadSnapshot() for the sidecar API.
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import cytoscape from "cytoscape";
 import fcose from "cytoscape-fcose";
 import CytoscapeComponent from "react-cytoscapejs";
@@ -11,6 +11,34 @@ import type { Graph3DHandle, MeshLink, MeshNode } from "./Graph3D";
 
 // three.js is heavy: only load the 3D mesh engine when the user switches to 3D.
 const Graph3D = lazy(() => import("./Graph3D"));
+
+// If the 3D engine throws (e.g. WebGL context unavailable/lost), keep the app
+// alive and fall back to 2D instead of white-screening.
+class Graph3DErrorBoundary extends Component<{ children: ReactNode; onReset: () => void }, { error: string | null }> {
+  state: { error: string | null } = { error: null };
+
+  static getDerivedStateFromError(e: unknown) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+
+  componentDidCatch(e: unknown) {
+    console.error("Graph3D crashed:", e);
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="graph-box graph-loading" style={{ flexDirection: "column", gap: 8 }}>
+          <span>3D view unavailable: {this.state.error}</span>
+          <button className="ctrl-btn" onClick={() => { this.setState({ error: null }); this.props.onReset(); }}>
+            Back to 2D
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 cytoscape.use(fcose);
 
@@ -508,12 +536,20 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Re-run the layout whenever the graph or layout changes (layouts fit themselves).
+  // Re-run the 2D layout whenever the graph or layout changes.
+  // Guarded by view3d: while the 3D mesh is shown the Cytoscape component is
+  // unmounted and destroyed, so cyRef would be a dead instance (calling
+  // cy.layout() on it throws inside Cytoscape: "Cannot read properties of
+  // null (reading 'isHeadless')" — the 3D node-click crash).
   useEffect(() => {
+    if (view3d) {
+      cyRef.current = null;
+      return;
+    }
     const cy = cyRef.current;
     if (!cy || graph.elements.length === 0) return;
     cy.layout(layoutOptions(layoutName) as never).run();
-  }, [graph, layoutName]);
+  }, [graph, layoutName, view3d]);
 
   const fitGraph = () => {
     cyRef.current?.fit(undefined, 40);
@@ -1018,16 +1054,19 @@ export default function App() {
             <div className="graph-stage">
               {view3d ? (
                 <Suspense fallback={<div className="graph-box graph-loading">Loading 3D engine…</div>}>
-                  <Graph3D
-                    key={selected}
-                    ref={graph3dRef}
-                    nodes={mesh.nodes}
-                    links={mesh.links}
-                    onNodeClick={on3dNodeClick}
-                    onLinkClick={on3dLinkClick}
-                    showLabels={show3dLabels}
-                    autoOrbit={orbit3d}
-                  />
+                  {/* No key={selected}: remounting per verse leaks WebGL contexts.
+                      Graph3D updates its data in place (reheat + refit). */}
+                  <Graph3DErrorBoundary onReset={() => setView3d(false)}>
+                    <Graph3D
+                      ref={graph3dRef}
+                      nodes={mesh.nodes}
+                      links={mesh.links}
+                      onNodeClick={on3dNodeClick}
+                      onLinkClick={on3dLinkClick}
+                      showLabels={show3dLabels}
+                      autoOrbit={orbit3d}
+                    />
+                  </Graph3DErrorBoundary>
                 </Suspense>
               ) : (
                 <CytoscapeComponent

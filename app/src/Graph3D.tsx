@@ -64,10 +64,24 @@ const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   autoOrbitRef.current = autoOrbit;
   const labelSizeRef = useRef({ center: 9, other: 6.5 });
   const particlesRef = useRef(2);
+  const nodesRef = useRef(nodes);
+  nodesRef.current = nodes;
+  const linksRef = useRef(links);
+  linksRef.current = links;
 
   useImperativeHandle(ref, () => ({
     zoomToFit: () => fgRef.current?.zoomToFit(400, 20),
-    reheat: () => fgRef.current?.d3ReheatSimulation(),
+    reheat: () => {
+      const fg = fgRef.current;
+      if (!fg) return;
+      // d3ReheatSimulation() is broken in three-forcegraph 1.44.6 (calls
+      // state.resetCountdown which does not exist on state). Setting graphData
+      // with fresh copies re-seeds the simulation and restarts the countdown.
+      fg.graphData({
+        nodes: nodesRef.current.map((n) => ({ ...n })),
+        links: linksRef.current.map((l) => ({ ...l })),
+      });
+    },
   }));
 
   useEffect(() => {
@@ -126,7 +140,10 @@ const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       .d3VelocityDecay(0.35)
       .onNodeClick((n) => nodeClickRef.current(n.id))
       .onLinkClick((l) => linkClickRef.current(l.id))
-      .onEngineStop(() => fg.zoomToFit(400, 20));
+      .onEngineStop(() => {
+        // Guard: the destructor mutates the simulation, which may fire engineStop.
+        if (fgRef.current === fg) fg.zoomToFit(400, 20);
+      });
 
     // HDR glow on the bright node/link colors.
     try {
@@ -153,6 +170,11 @@ const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     }
 
     fgRef.current = fg;
+    // Dev-only hook for automated UI checks (Playwright projects node coordinates
+    // via graph2ScreenCoords). Not present in production builds.
+    if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) {
+      (window as unknown as Record<string, unknown>).__sensusGraph3D = fg;
+    }
 
     const ro = new ResizeObserver(() => {
       if (containerRef.current) fg.width(containerRef.current.clientWidth).height(containerRef.current.clientHeight);
@@ -161,8 +183,19 @@ const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
 
     return () => {
       ro.disconnect();
+      // The library's _destructor only calls renderer.dispose(); without
+      // forceContextLoss() each unmount leaks a WebGL context and the webview
+      // eventually refuses new contexts (app freezes).
+      try {
+        fg.renderer().forceContextLoss();
+      } catch (err) {
+        console.warn("forceContextLoss failed:", err);
+      }
       fg._destructor();
       fgRef.current = null;
+      if ((window as unknown as Record<string, unknown>).__sensusGraph3D === fg) {
+        delete (window as unknown as Record<string, unknown>).__sensusGraph3D;
+      }
     };
   }, []);
 
@@ -173,11 +206,15 @@ const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     labelSizeRef.current = links.length > 60 ? { center: 7, other: 5 } : { center: 9, other: 6.5 };
     particlesRef.current = links.length > 60 ? 0 : 2;
     // Copy nodes/links: the force engine mutates them (x, y, z, __threeObj).
+    // Fresh objects get fresh initial positions, so a new verse really is a new mesh.
     fg.graphData({
       nodes: nodes.map((n) => ({ ...n })),
       links: links.map((l) => ({ ...l })),
     });
-    const timer = window.setTimeout(() => fg.zoomToFit(400, 20), 600);
+    // graphData() restarts the force simulation and countdown internally.
+    const timer = window.setTimeout(() => {
+      if (fgRef.current === fg) fg.zoomToFit(400, 20);
+    }, 600);
     return () => window.clearTimeout(timer);
   }, [nodes, links, showLabels]);
 
